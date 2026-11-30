@@ -46,7 +46,7 @@ Admin.tab('resumen', (A) => {
     lastTs = d.events[0]?.ts || lastTs;
     const t = $('#kpis .v'); if (t) t.textContent = fmtN(d.live.length);
   }
-  function startLive() { stopLive(); loadLive().catch(() => {}); let n = 0; liveTimer = setInterval(() => { loadLive().catch(() => {}); if (++n % 6 === 0) loadStats().catch(() => {}); }, 5000); }
+  function startLive() { stopLive(); loadLive().catch(() => {}); let n = 0; liveTimer = setInterval(() => { if (document.hidden) return; loadLive().catch(() => {}); if (++n % 6 === 0) loadStats().catch(() => {}); }, 10000); }
   function stopLive() { clearInterval(liveTimer); liveTimer = null; }
   return { show() { loadStats().catch(() => {}); startLive(); }, hide: stopLive };
 });
