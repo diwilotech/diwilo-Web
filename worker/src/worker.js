@@ -23,6 +23,7 @@ const PAGES = {
   '/apps': '/apps.md',
   '/arquitectura': '/arquitectura.md',
   '/privacidad': '/privacidad.md',
+  '/derechos-de-autor': '/derechos-de-autor.md',
   '/docs/api': '/docs/api.md',
 };
 const DYNAMIC = ['/api/', '/admin/api/', '/admin/m/', '/v1/', '/l/', '/c/', '/wa/', '/google/'];

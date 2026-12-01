@@ -31,7 +31,9 @@ PAGES = {
     "contacto.html": ("/contacto", "contacto", "Contacto · Diwilo",
                       "Cuéntanos sobre tu operación. Primera sesión de diagnóstico sin costo y respuesta en menos de 24 horas hábiles.", "0.8"),
     "privacidad.html": ("/privacidad", "", "Política de privacidad · Diwilo",
-                        "Política de tratamiento de datos personales de Diwilo conforme a la Ley 1581 de 2012.", "0.3"),
+                        "Política de tratamiento de datos personales de Diwilo para diwilo.com y todas sus apps, conforme a la Ley 1581 de 2012.", "0.3"),
+    "derechos-de-autor.html": ("/derechos-de-autor", "", "Derechos de autor · Diwilo",
+                               "De quién es el contenido de diwilo.com y de las apps de Diwilo y cómo reportar una infracción de derechos de autor.", "0.3"),
     "404.html": (None, "", "Página no encontrada · Diwilo", "La página que buscas no existe en diwilo.com.", None),
 }
 
@@ -178,7 +180,7 @@ FOOTER = """
     </div>
     <div class="footer__bottom">
       <span>© <span data-year>2026</span> Diwilo. Ingeniería de datos y automatización.</span>
-      <a href="/privacidad">Política de privacidad</a>
+      <span><a href="/privacidad">Política de datos</a> · <a href="/derechos-de-autor">Derechos de autor</a></span>
     </div>
   </footer>
 </div>
@@ -193,7 +195,7 @@ def md_path(route):
 
 def clean_links(body):
     """contacto.html → /contacto (URLs canónicas sin .html)"""
-    return re.sub(r'href="(index|servicios|arquitectura|contacto|privacidad)\.html"',
+    return re.sub(r'href="(index|servicios|arquitectura|contacto|privacidad|derechos-de-autor)\.html"',
                   lambda m: 'href="/"' if m.group(1) == "index" else f'href="/{m.group(1)}"', body)
 
 # ---------------------------------------------------------------- HTML → Markdown
@@ -214,7 +216,7 @@ class ToMarkdown(HTMLParser):
             if tag == "br" and not self.skip:
                 self.out.append("  \n")
             return
-        hidden = a.get("aria-hidden") == "true" or "hidden" in a
+        hidden = a.get("aria-hidden") == "true" or "hidden" in a or "md-skip" in (a.get("class") or "").split()
         self.hidden.append(hidden)
         if hidden or tag in self.SKIP:
             self.skip += 1
@@ -225,6 +227,10 @@ class ToMarkdown(HTMLParser):
             self.out.append("\n\n" + "#" * int(tag[1]) + " ")
         elif tag == "li":
             self.out.append("\n- ")
+        elif tag == "tr":
+            self.out.append("\n- ")
+        elif tag in ("td", "th"):
+            self.out.append(" · ")
         elif tag in self.BLOCK:
             self.out.append("\n\n")
         elif tag == "br":
@@ -259,6 +265,7 @@ class ToMarkdown(HTMLParser):
     def markdown(self):
         text = "".join(self.out)
         text = re.sub(r"\[\s*\]\([^)]*\)", "", text)            # enlaces vacíos
+        text = re.sub(r"(?m)^-\s+·\s*", "- ", text)                 # filas de tabla
         text = re.sub(r"\[([^\]]+)\](?!\()", r"\1", text)       # [texto] sin destino
         text = re.sub(r"(?m)^#+\s*$", "", text)                # encabezados vacíos (los llena JS)
         text = re.sub(r"[ \t]+\n", "\n", text)

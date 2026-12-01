@@ -8,7 +8,8 @@
 - [Ejemplos de apps](https://diwilo.com/apps.md): Apps que ya operan con la base de Diwilo (Pedidos, Nutrición, Citas, Residentes y Academia) y sitios que construimos. Tu app, lista en semanas, no en meses.
 - [Arquitectura y método](https://diwilo.com/arquitectura.md): Infraestructura desacoplada, orquestación con n8n y metodologías auditables: Scrum, Kanban, CRISP-DM, MLOps, PMI y Ley 1581.
 - [Contacto](https://diwilo.com/contacto.md): Cuéntanos sobre tu operación. Primera sesión de diagnóstico sin costo y respuesta en menos de 24 horas hábiles.
-- [Política de privacidad](https://diwilo.com/privacidad.md): Política de tratamiento de datos personales de Diwilo conforme a la Ley 1581 de 2012.
+- [Política de privacidad](https://diwilo.com/privacidad.md): Política de tratamiento de datos personales de Diwilo para diwilo.com y todas sus apps, conforme a la Ley 1581 de 2012.
+- [Derechos de autor](https://diwilo.com/derechos-de-autor.md): De quién es el contenido de diwilo.com y de las apps de Diwilo y cómo reportar una infracción de derechos de autor.
 - [API de Diwilo](https://diwilo.com/docs/api.md): Servidor MCP, API pública e integraciones de Diwilo para sistemas y agentes de IA.
 
 ## Blog

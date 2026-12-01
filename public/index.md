@@ -150,7 +150,13 @@ Antes de contratar
 
 Seis preguntas que vale la pena hacer antes de elegir con quién automatizar.
 
-PreguntaFreelancerAgencia tradicionalSoftware genéricoDiwilo  ¿Entienden mi proceso antes de construir?Depende—Diagnóstico sin costo ¿Se adapta a mi operación (y no al revés)?—Hecho a tu medida ¿Automatización e IA en el proyecto?DependeA vecesLimitadan8n, agentes y modelos ¿Veo avances con frecuencia?DependeDepende—Demo cada 2 semanas ¿Se quedan operando y dando soporte?—DependeSoporte mensual ¿Puedo empezar hoy con algo listo?——4 apps propias
+- Pregunta · Freelancer · Agencia tradicional · Software genérico · Diwilo
+- ¿Entienden mi proceso antes de construir? · Depende ·  · — · Diagnóstico sin costo
+- ¿Se adapta a mi operación (y no al revés)? ·  ·  · — · Hecho a tu medida
+- ¿Automatización e IA en el proyecto? · Depende · A veces · Limitada · n8n, agentes y modelos
+- ¿Veo avances con frecuencia? · Depende · Depende · — · Demo cada 2 semanas
+- ¿Se quedan operando y dando soporte? · — · Depende ·  · Soporte mensual
+- ¿Puedo empezar hoy con algo listo? · — · — ·  · 4 apps propias
 
 24/7
 
