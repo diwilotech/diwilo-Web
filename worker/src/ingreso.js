@@ -77,10 +77,10 @@ ${volver ? `<p><a href="${esc(volver)}" style="display:inline-block;padding:10px
 }
 const urlApp = (env, app) => { const u = env[APPS[app]?.url]; return /^https:\/\/[a-z0-9.-]+$/i.test(u || '') ? u : null; };
 
-// GET /ingreso/<proveedor>?app=<clave>[&asociar=<pase de la app>]
+// GET /ingreso/<proveedor>?app=<clave>[&asociar=<pase de la app> | &registro=<token del enlace de registro>]
 export async function ingresoInicio(req, env, url, proveedor) {
   await tablas(env);
-  const app = String(url.searchParams.get('app') || ''), asociar = String(url.searchParams.get('asociar') || '');
+  const app = String(url.searchParams.get('app') || ''), asociar = String(url.searchParams.get('asociar') || ''), registro = String(url.searchParams.get('registro') || '');
   const vuelta = urlApp(env, app);
   if (!APPS[app] || !vuelta) return pagina('App no reconocida', 'El enlace para entrar no es válido.', null);
   if (!PROVEEDORES_INGRESO.includes(proveedor)) return pagina('Aún no disponible', 'Este medio de ingreso todavía no está habilitado.', vuelta);
@@ -88,9 +88,10 @@ export async function ingresoInicio(req, env, url, proveedor) {
   const cred = await env.MODULOS?.credencialesUso?.(proveedor).catch(() => null);
   if (!cred) return pagina('Google aún no está configurado', 'Diwilo todavía no configuró el ingreso con Google. Entra con tu correo y contraseña.', vuelta);
   if (asociar && !/^[a-f0-9]{40,64}$/.test(asociar)) return pagina('Enlace no válido', 'Vuelve a la app y toca otra vez «Asociar Google».', vuelta);
+  if (registro && !/^[a-f0-9]{36}$/.test(registro)) return pagina('Enlace no válido', 'Vuelve al enlace de registro de tu club.', vuelta);
   const estado = `in_${hex(20)}`;
   await env.DB.prepare('DELETE FROM ingreso_estados WHERE expira < ?').bind(Date.now()).run();
-  await env.DB.prepare('INSERT INTO ingreso_estados (estado, app, proveedor, asociar, expira) VALUES (?, ?, ?, ?, ?)').bind(estado, app, proveedor, asociar || null, Date.now() + 10 * 60000).run();
+  await env.DB.prepare('INSERT INTO ingreso_estados (estado, app, proveedor, asociar, expira) VALUES (?, ?, ?, ?, ?)').bind(estado, app, proveedor, registro ? `reg:${registro}` : asociar || null, Date.now() + 10 * 60000).run();   // registro va con prefijo «reg:»
   const p = new URLSearchParams({ client_id: cred.client_id, redirect_uri: redirectGoogle(env, url), response_type: 'code', scope: 'openid email profile', state: estado, prompt: 'select_account' });
   return Response.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${p}`, 302);
 }
@@ -118,8 +119,11 @@ export async function ingresoGoogleVuelta(req, env, url) {
   try {
     const r = await callApp(env, e.app, 'POST', '/ingreso-externo', {
       proveedor: 'google', sub: String(id.sub), email: String(id.email || '').toLowerCase(), email_verificado: id.email_verified === true || id.email_verified === 'true',
-      nombre: String(id.name || '').slice(0, 120), asociar: e.asociar || null,
+      nombre: String(id.name || '').slice(0, 120), nombre_dado: String(id.given_name || '').slice(0, 80), apellido: String(id.family_name || '').slice(0, 80),
+      foto: /^https:\/\/[\w.-]+\.googleusercontent\.com\//.test(String(id.picture || '')) ? String(id.picture) : null,
+      asociar: e.asociar && !e.asociar.startsWith('reg:') ? e.asociar : null, registro: e.asociar?.startsWith('reg:') ? e.asociar.slice(4) : null,
     });
+    if (r?.path && /^\/[\w\-./#=?&%]*$/.test(r.path)) return Response.redirect(`${vuelta}${r.path}`, 302);   // registro con Google: vuelve al formulario lleno
     if (!r?.token) throw new AppError(400, 'La app no entregó el pase de ingreso');
     return Response.redirect(`${vuelta}/api/auth/externo?t=${encodeURIComponent(r.token)}`, 302);
   } catch (x) {
