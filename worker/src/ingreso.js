@@ -88,7 +88,7 @@ export async function ingresoInicio(req, env, url, proveedor) {
   const cred = await env.MODULOS?.credencialesUso?.(proveedor).catch(() => null);
   if (!cred) return pagina('Google aún no está configurado', 'Diwilo todavía no configuró el ingreso con Google. Entra con tu correo y contraseña.', vuelta);
   if (asociar && !/^[a-f0-9]{40,64}$/.test(asociar)) return pagina('Enlace no válido', 'Vuelve a la app y toca otra vez «Asociar Google».', vuelta);
-  if (registro && !/^[a-f0-9]{36}$/.test(registro)) return pagina('Enlace no válido', 'Vuelve al enlace de registro de tu club.', vuelta);
+  if (registro && !/^[0-9a-f-]{36}$/.test(registro)) return pagina('Enlace no válido', 'Vuelve al enlace de registro de tu club.', vuelta);
   const estado = `in_${hex(20)}`;
   await env.DB.prepare('DELETE FROM ingreso_estados WHERE expira < ?').bind(Date.now()).run();
   await env.DB.prepare('INSERT INTO ingreso_estados (estado, app, proveedor, asociar, expira) VALUES (?, ?, ?, ?, ?)').bind(estado, app, proveedor, registro ? `reg:${registro}` : asociar || null, Date.now() + 10 * 60000).run();   // registro va con prefijo «reg:»
