@@ -20,7 +20,7 @@
     { id: 'blog', nombre: 'Blog', icono: 'bi-journal-text', mod: 'blog' },
   ];
   // IA va abajo en el menú, junto a Equipo, igual que en todas las apps Diwilo
-  const FOOT = [{ id: 'ia', nombre: 'IA', icono: 'bi-robot', mod: 'ia' }, { id: 'equipo', nombre: 'Equipo', icono: 'bi-people', owner: true }];
+  const FOOT = [{ id: 'ia', nombre: 'IA', icono: 'bi-robot', mod: 'ia' }, { id: 'credenciales', nombre: 'Credenciales', icono: 'bi-key', owner: true }, { id: 'equipo', nombre: 'Equipo', icono: 'bi-people', owner: true }];
 
   function applyTheme(tema, modo) {
     const root = document.documentElement;

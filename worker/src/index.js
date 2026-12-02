@@ -16,6 +16,7 @@
  *   /admin/api/platform/*  negocios, usuarios y suscripciones de las apps (platform.js)
  *   /admin/api/modulos/*   catálogo de módulos de cada app, planes y excepciones por negocio (modulos.js)
  */
+import { credencialesApi, ingresoInicio, ingresoGoogleVuelta } from './ingreso.js';
 import { checkBudget, recordUsage, usageApi, BudgetError, QUOTA_MSG } from './usage.js';
 import { adminEmail, adminAccess, getPrefs, setPrefs } from './access.js';
 import { teamApi } from './team.js';
@@ -540,6 +541,8 @@ async function adminApi(req, env, path, url, ctx) {
     const r = await env.MODULOS.googleCallback(url.search, `${env.SITE_URL || url.origin}/admin/api/google/callback`);
     return new Response(r.html, { status: r.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
   }
+  // Credenciales de ingreso (Google, Facebook…) y «Iniciar con Google» por app: solo titulares
+  if (path === '/admin/api/credenciales' || path.startsWith('/admin/api/credenciales/')) return access.owner ? credencialesApi(req, env, path, url, email) : json({ error: 'Solo los titulares' }, 403);
   // Conexiones MCP de administración (crear/manejar negocios desde un asistente): solo el dueño del panel
   if (path === '/admin/api/mcp-admin' || path.startsWith('/admin/api/mcp-admin/')) return access.owner ? mcpAdminTokens(req, env, path, email, url.origin) : json({ error: 'Solo el dueño del panel' }, 403);
   const need = adminModule(path);
@@ -670,6 +673,9 @@ export default {
       }
       if (path.startsWith('/l/')) return trackLink(req, env, ctx, decodeURIComponent(path.slice(3)));
       // Vuelta de Google al vincular una cuenta (Mensajes → Google): pública, protegida por el «state» que solo conoce quien pulsó «Conectar»
+      // Ingreso a las apps con Google (state «in_…»); lo demás es Mensajes
+      if (/^\/ingreso\/[a-z]+$/.test(path) && req.method === 'GET') return ingresoInicio(req, env, url, path.slice(9));
+      if (path === '/google/callback' && String(url.searchParams.get('state') || '').startsWith('in_')) return ingresoGoogleVuelta(req, env, url);
       if (path === '/google/callback') {
         if (!env.MODULOS?.googleCallback) return new Response('Falta la conexión con Diwilo Modulos', { status: 503 });
         const r = await env.MODULOS.googleCallback(url.search);
