@@ -26,7 +26,7 @@ const PAGES = {
   '/derechos-de-autor': '/derechos-de-autor.md',
   '/docs/api': '/docs/api.md',
 };
-const DYNAMIC = ['/api/', '/admin/api/', '/admin/m/', '/v1/', '/l/', '/c/', '/wa/', '/google/'];
+const DYNAMIC = ['/api/', '/admin/api/', '/admin/m/', '/v1/', '/l/', '/c/', '/wa/', '/google/', '/ingreso/'];
 
 export default {
   async fetch(req, env, ctx) {
