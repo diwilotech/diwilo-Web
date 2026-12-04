@@ -104,7 +104,7 @@ export async function ingresoGoogleVuelta(req, env, url) {
   if (e) await env.DB.prepare('DELETE FROM ingreso_estados WHERE estado = ?').bind(estado).run();
   if (!e || e.expira < Date.now() || !APPS[e.app]) return pagina('El enlace venció', 'Vuelve a la app y toca otra vez «Continuar con Google».', null);
   const vuelta = urlApp(env, e.app);
-  if (url.searchParams.get('error')) return Response.redirect(`${vuelta}/`, 302);   // canceló en Google: vuelve al ingreso
+  if (url.searchParams.get('error')) return Response.redirect(`${vuelta}/#ingreso=google_error`, 302);
   const cred = await env.MODULOS?.credencialesUso?.('google').catch(() => null);
   if (!cred) return pagina('Google aún no está configurado', 'Entra con tu correo y contraseña.', vuelta);
   const t = await fetch('https://oauth2.googleapis.com/token', {
