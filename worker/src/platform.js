@@ -29,6 +29,7 @@ export const APPS = {
   citas: { name: 'Citas', binding: 'CITAS', url: 'CITAS_URL', roles: ['owner', 'staff'], slug: 'required' },
   residentes: { name: 'Residentes', binding: 'RESIDENTES', url: 'RESIDENTES_URL', roles: ['owner', 'admin', 'staff'], slug: 'optional' },
   academia: { name: 'Academia', binding: 'ACADEMIA', url: 'ACADEMIA_URL', roles: ['owner', 'admin', 'staff'], slug: false },
+  pmopmi: { name: 'PMO PMI', binding: 'PMOPMI', url: 'PMOPMI_URL', roles: ['owner', 'admin', 'staff'], slug: false },
   // Rotary (CD Rotary: clubes Rotary, Rotaract e Interact; id interno «rotaract»): sin módulos por defecto (plan inicial «Sin módulos»); cada negocio los recibe a mano en Negocios → Módulos.
   rotaract: { name: 'Rotary', binding: 'ROTARACT', url: 'ROTARACT_URL', roles: ['owner', 'admin', 'staff'], slug: 'optional', modulosPorDefecto: false },
 };

@@ -37,7 +37,7 @@ export async function mcpAdminTokens(req, env, path, email, origin) {
 }
 
 const S = (props, required = []) => ({ type: 'object', properties: props, required, additionalProperties: false });
-const app = { type: 'string', description: 'Clave de la app (ver apps_listar), p. ej. rotaract (CD Rotary), academia, citas…' };
+const app = { type: 'string', description: 'Clave de la app (ver apps_listar), p. ej. pmopmi, rotaract (CD Rotary), academia, citas…' };
 const neg = { type: 'string', description: 'id del negocio (ver negocios_listar)' };
 // [nombre, descripción, esquema, escribe, (args) => [método, ruta del panel tras /admin/api/, cuerpo]]
 const TOOLS = [
