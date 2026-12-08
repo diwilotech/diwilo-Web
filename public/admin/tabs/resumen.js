@@ -8,11 +8,14 @@ Admin.tab('resumen', (A) => {
   async function loadStats() {
     const s = await api('stats?days=' + days);
     const k = s.kpi;
-    const tiles = [
-      ['<span class="live-dot"></span>En línea ahora', s.live], ['Visitas', k.views], ['Visitantes únicos', k.visitors],
-      ['Leads', k.leads], ['Chats IA', k.chats], ['Clics WhatsApp', k.whatsapp], ['Clics en links', k.link_clicks]
-    ];
-    $('#kpis').innerHTML = tiles.map(([l, v]) => `<div class="dw-card kpi"><div class="v">${fmtN(v)}</div><div class="l">${l}</div></div>`).join('');
+    A.kpis($('#kpis'), [
+      { titulo: 'En línea ahora', valor: fmtN(s.live), icono: 'bi-broadcast', tono: 'ok', activo: s.live > 0 },
+      { titulo: 'Visitas', valor: fmtN(k.views), detalle: `${fmtN(k.visitors)} visitantes únicos`, icono: 'bi-eye' },
+      { titulo: 'Leads', valor: fmtN(k.leads), icono: 'bi-person-plus', activo: k.leads > 0 },
+      { titulo: 'Chats IA', valor: fmtN(k.chats), icono: 'bi-chat-dots', activo: k.chats > 0 },
+      { titulo: 'Clics WhatsApp', valor: fmtN(k.whatsapp), icono: 'bi-whatsapp', activo: k.whatsapp > 0 },
+      { titulo: 'Clics en links', valor: fmtN(k.link_clicks), icono: 'bi-link-45deg', activo: k.link_clicks > 0 },
+    ]);
     // completa días sin visitas con cero
     const map = Object.fromEntries(s.series.map((r) => [r.date, r]));
     const rows = [];

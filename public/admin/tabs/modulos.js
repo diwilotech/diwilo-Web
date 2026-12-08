@@ -27,9 +27,12 @@ Admin.tab('modulos', (A) => {
       : data.soporta == null ? 'Pulsa «Sincronizar» para leer el catálogo de módulos de la app.' : `Catálogo leído de la app${data.revisado_at ? ` · última revisión ${fmtDate(data.revisado_at)}` : ''}. Se revisa solo cada día a las 3:00 a. m.`;
     if (data.error) $('#modErr').textContent = data.error;
     const n = data.negocios, cnt = (k) => n.filter((b) => b.estado === k).length;
-    $('#modKpis').innerHTML = [[fmtN(data.catalogo.filter((m) => m.en_app).length), 'Módulos'], [fmtN(data.planes.length), 'Planes'], [fmtN(n.length), 'Negocios'],
-      [fmtN(cnt('ok')), 'Sincronizados'], [`<span style="color:${cnt('error') ? 'var(--bad)' : 'inherit'}">${fmtN(cnt('error') + cnt('pendiente'))}</span>`, 'Con error o pendientes']]
-      .map(([v, l]) => `<div class="dw-card kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+    const malos = cnt('error') + cnt('pendiente');
+    A.kpis($('#modKpis'), [
+      { titulo: 'Módulos', valor: fmtN(data.catalogo.filter((m) => m.en_app).length), detalle: `${fmtN(data.planes.length)} planes`, icono: 'bi-grid' },
+      { titulo: 'Negocios', valor: fmtN(n.length), detalle: `${fmtN(cnt('ok'))} sincronizados`, icono: 'bi-buildings', tono: 'ok' },
+      { titulo: 'Con error o pendientes', valor: fmtN(malos), icono: 'bi-exclamation-triangle', tono: malos ? 'mal' : 'ok', activo: malos > 0 },
+    ]);
     render();
     if (!a?.connected) $('#modErr').textContent = `${a?.name} no está conectada (falta el service binding).`;
   }

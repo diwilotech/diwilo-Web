@@ -279,8 +279,18 @@
     };
   }
 
+  // Tarjetas de cifras = la tarjeta estándar de Diwilo (DwViz.kpis de /admin/m/dwviz.js: ícono a la derecha, gris si inactiva)
+  let vizP = null;
+  const kpis = (el, items) => {
+    if (!el) return;
+    const t = (el._kpisT = (el._kpisT || 0) + 1);
+    if (window.DwViz) { el.classList.remove('dw-grid'); el.style.removeProperty('--min'); return window.DwViz.kpis(el, items); }
+    el.innerHTML = items.map((k) => `<div class="dw-card kpi"><div class="v">${k.valorHtml ?? esc(k.valor)}</div><div class="l">${esc(k.titulo)}</div></div>`).join('');
+    vizP = vizP || new Promise((ok) => { const j = document.createElement('script'); j.src = '/admin/m/dwviz.js'; j.onload = j.onerror = () => ok(); document.head.appendChild(j); });
+    vizP.then(() => { if (window.DwViz && el._kpisT === t) kpis(el, items); });
+  };
   window.Admin = {
-    $, $$, esc, ORIGIN, fmtN, fmtDate, ago, flag, toast, api, stream, progress, qrSvg, copy, formData, setBadge, barChart, rank, go, refreshBizBadge, refreshLeadBadge, ask, sure, mount, unmount,
+    kpis, $, $$, esc, ORIGIN, fmtN, fmtDate, ago, flag, toast, api, stream, progress, qrSvg, copy, formData, setBadge, barChart, rank, go, refreshBizBadge, refreshLeadBadge, ask, sure, mount, unmount,
     tab(id, factory) { factories[id] = factory; },
   };
 

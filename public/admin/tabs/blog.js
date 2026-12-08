@@ -15,7 +15,7 @@ Admin.tab('blog', (A) => {
     const st = posts.map(postState);
     const tiles = [['Entradas', posts.length], ['Publicadas', st.filter((s) => s[0] === 'pub').length], ['Programadas', st.filter((s) => s[0] === 'sched').length],
       ['Borradores', st.filter((s) => s[0] === 'draft').length], ['Lecturas totales', posts.reduce((n, p) => n + p.views, 0)]];
-    $('#blogKpis').innerHTML = tiles.map(([l, v]) => `<div class="dw-card kpi"><div class="v">${fmtN(v)}</div><div class="l">${l}</div></div>`).join('');
+    A.kpis($('#blogKpis'), tiles.map(([l, v, icono]) => ({ titulo: l, valor: fmtN(v), icono: icono || 'bi-journal-text', activo: Number(v) > 0 })));
     tableroBlog().catch(() => {});
     renderPosts();
     fillCovers();
