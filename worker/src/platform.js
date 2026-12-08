@@ -36,7 +36,7 @@ export const APPS = {
 };
 import { centralPayment } from './central.js';
 import { onBusinessCreated, businessPlans } from './modulos.js';
-import { createPending, listAcceso, accesoRoute } from './acceso.js';
+import { createPending, listAcceso, accesoRoute, accesoNegocio } from './acceso.js';
 
 const DEFAULT_TRIAL_DAYS = 15;
 export const ARCHIVE_DAYS = 20; // días que un negocio archivado se puede restaurar antes de borrarse
@@ -135,9 +135,9 @@ async function route(req, env, path, url, adminEmail) {
     return json(await config(env));
   }
 
-  // Negocios por reclamar y demo de la línea (acceso.js)
-  if (APPS[app] && (resource === 'pending' || resource === 'demo')) {
-    const r = await accesoRoute(req, env, app, resource, id, adminEmail);
+  // Negocios por reclamar (acceso.js)
+  if (APPS[app] && (resource === 'pending')) {
+    const r = await accesoRoute(req, env, app, resource, id);
     return r ? json(r) : json({ error: 'no encontrado' }, 404);
   }
   if (!APPS[app] || resource !== 'businesses') return json({ error: 'no encontrado' }, 404);
@@ -148,7 +148,7 @@ async function route(req, env, path, url, adminEmail) {
       callApp(env, app, 'GET', archived ? '/businesses?archived=1' : '/businesses'),
       db.prepare(`SELECT business_id, MAX(ts) last_ts, SUM(amount) total FROM sub_payments WHERE app = ? GROUP BY business_id`).bind(app).all(),
       businessPlans(env, app),
-      archived ? {} : listAcceso(env, app, adminEmail).catch(() => ({})),
+      archived ? {} : listAcceso(env, app).catch(() => ({})),
     ]);
     const byId = Object.fromEntries(pays.results.map((p) => [p.business_id, p]));
     const monthStart = new Date(today().slice(0, 8) + '01T05:00:00Z').getTime();
@@ -157,7 +157,7 @@ async function route(req, env, path, url, adminEmail) {
       today: today(),
       month_income: month.n,
       pending: acceso.pending || [], // creados sin correo: esperan que alguien los reclame con su link
-      demo: acceso.demo || null,
+      demos: acceso.demos || [], // negocios que son demo (link /demo/…)
       businesses: businesses.map((b) => ({
         ...b,
         last_payment: byId[b.id]?.last_ts || null,
@@ -184,6 +184,12 @@ async function route(req, env, path, url, adminEmail) {
   }
 
   const bid = encodeURIComponent(id);
+
+  // Links del negocio: interruptor Negocio / Demo, link de registro (queda como dueño) y link del demo (acceso.js).
+  if (sub === 'acceso') {
+    const r = await accesoNegocio(req, env, app, id, subId, adminEmail);
+    return r ? json(r) : json({ error: 'no encontrado' }, 404);
+  }
 
   // Archivar (eliminar): la app deja de dejar entrar y lo borra por lotes a los ARCHIVE_DAYS días.
   if (!sub && M === 'DELETE') {

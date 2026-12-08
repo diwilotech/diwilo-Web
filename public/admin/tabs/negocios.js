@@ -10,7 +10,7 @@ Admin.tab('negocios', (A) => {
   const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
   let plat = null, bizApp = 'pedidos', newApp = 'pedidos', allBiz = [], biz = [], bizToday = '', bizSel = null;
   let lastMonthIncome = 0;
-  let acc = {}; // por app: { pending: [negocios creados sin correo, esperando que los reclamen], demo: { business_id, url, visits } }
+  let acc = {}; // por app: { pending: [negocios creados sin correo, esperando que los reclamen], demos: [negocios que son demo] }
   const ARCHIVE_DAYS = 20;
   let showArchived = false;
 
@@ -119,6 +119,7 @@ Admin.tab('negocios', (A) => {
   }
   const appCfg = () => plat.apps.find((a) => a.key === bizApp);
   const bizPath = (id, rest = '') => `platform/${bizApp}/businesses/${encodeURIComponent(id)}${rest}`;
+  const esDemo = (app, id) => !!acc[app]?.demos?.some((x) => x.business_id === id);
 
   // kind: 'registro' (aún no tiene contraseña) | 'reset' (restablecer) | 'ingreso' (dirección para entrar)
   const LINK_TEXT = {
@@ -196,7 +197,7 @@ Admin.tab('negocios', (A) => {
     allBiz = []; lastMonthIncome = 0; acc = {};
     const errs = [];
     for (const { a, d, e } of res) {
-      if (d) { acc[a.key] = { pending: d.pending || [], demo: d.demo || null }; d.businesses.forEach((b) => allBiz.push({ ...b, _app: a.key })); bizToday = d.today; lastMonthIncome += d.month_income || 0; }
+      if (d) { acc[a.key] = { pending: d.pending || [], demos: d.demos || [] }; d.businesses.forEach((b) => allBiz.push({ ...b, _app: a.key })); bizToday = d.today; lastMonthIncome += d.month_income || 0; }
       else if (e.message === 'sesión') return;
       else errs.push(`${a.name}: ${e.message}`);
     }
@@ -225,7 +226,7 @@ Admin.tab('negocios', (A) => {
       const pie = list.length || pend ? [pend ? `<span class="text-info">${pend} por activar</span>` : '', c.ok + c.free ? `${c.ok + c.free} al día` : '', c.soon ? `<span class="text-warning">${c.soon} por vencer</span>` : '', c.bad ? `<span class="text-danger">${c.bad} solo lectura</span>` : ''].filter(Boolean).join(' · ') : 'Sin negocios todavía';
       return `<button type="button" class="dw-card linea" data-linea="${esc(a.key)}" aria-label="Ver los negocios de ${esc(a.name)}">
         <span class="linea-top"><span class="linea-ic"><i class="bi ${appIc(a.key)}"></i></span>
-          <span class="linea-n"><b>${esc(a.name)}</b><span>${fmtN(list.length)} ${list.length === 1 ? 'negocio' : 'negocios'}${m?.catalogo?.length ? ` · ${m.catalogo.length} módulos` : ''}${acc[a.key]?.demo ? ' · <i class="bi bi-play-circle"></i> demo' : ''}</span></span><i class="bi bi-chevron-right"></i></span>
+          <span class="linea-n"><b>${esc(a.name)}</b><span>${fmtN(list.length)} ${list.length === 1 ? 'negocio' : 'negocios'}${m?.catalogo?.length ? ` · ${m.catalogo.length} módulos` : ''}${acc[a.key]?.demos?.length ? ` · <i class="bi bi-play-circle"></i> ${acc[a.key].demos.length === 1 ? '1 demo' : acc[a.key].demos.length + ' demos'}` : ''}</span></span><i class="bi bi-chevron-right"></i></span>
         <span class="linea-bar">${seg('ok')}${seg('free')}${seg('soon')}${seg('bad')}</span>
         <span class="linea-pie">${pie}</span></button>`;
     }).join('') || '<div class="dw-empty" style="grid-column:1/-1">No hay apps conectadas.</div>';
@@ -249,7 +250,7 @@ Admin.tab('negocios', (A) => {
     return `<div class="dw-card bizcard ${b.id === bizSel && b._app === bizApp ? 'sel' : ''}" data-biz="${esc(b.id)}" data-bapp="${esc(b._app)}" tabindex="0" role="button" aria-label="Abrir ${esc(b.name)}">
       <div class="dw-row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;align-items:flex-start">
         <div style="min-width:0">${conApp ? `<span class="text-body-secondary" style="font-size:12px"><i class="bi ${appIc(b._app)}"></i> ${esc(an)}</span>` : ''}
-          <div><b style="font-weight:500;color:var(--hi);font-size:15px">${esc(b.etiqueta || b.name)}</b>${acc[b._app]?.demo?.business_id === b.id ? ' <span class="badge text-bg-info fw-normal">Demo</span>' : ''}</div>
+          <div><b style="font-weight:500;color:var(--hi);font-size:15px">${esc(b.etiqueta || b.name)}</b>${esDemo(b._app, b.id) ? ' <span class="badge text-bg-info fw-normal">Demo</span>' : ''}</div>
           <div class="text-body-secondary" style="font-size:13px;overflow:hidden;text-overflow:ellipsis">${owner ? esc(owner.email) : '—'}</div></div>
         <span class="st ${s.k}" style="flex:none">${s.t}</span></div>
       ${modsHtml(b)}
@@ -271,23 +272,6 @@ Admin.tab('negocios', (A) => {
       <div class="dw-row" style="gap:6px"><button class="btn btn-sm btn-primary" type="button" data-pshare="${esc(p.share_url)}" data-pname="${esc(p.name)}"><i class="bi bi-share"></i>Compartir link</button>
         <button class="btn btn-sm btn-outline-danger" type="button" data-pdel="${esc(p.token)}" data-papp="${esc(appKey)}" title="Borrar" aria-label="Borrar ${esc(p.name)}"><i class="bi bi-trash"></i></button></div></div>`;
   }
-  // Demo de la línea: un negocio de muestra con un link fijo que entra sin contraseña.
-  function demoHtml(app) {
-    const d = acc[app.key]?.demo, list = allBiz.filter((b) => b._app === app.key);
-    const b = d && list.find((x) => x.id === d.business_id);
-    const opts = list.map((x) => `<option value="${esc(x.id)}" ${d?.business_id === x.id ? 'selected' : ''}>${esc(x.etiqueta || x.name)}</option>`).join('');
-    return `<div class="dw-card"><div class="dw-row" style="justify-content:space-between;align-items:flex-start">
-      <div style="min-width:0"><h3 style="margin:0"><i class="bi bi-play-circle"></i> Demo de ${esc(app.name)}</h3>
-        <p class="text-body-secondary small" style="margin:4px 0 0">${d ? `Negocio: <b>${esc(b ? b.etiqueta || b.name : d.business_id)}</b> · ${fmtN(d.visits)} ${d.visits === 1 ? 'ingreso' : 'ingresos'}${d.last_visit ? ` · último ${ago(d.last_visit)}` : ''}. El link entra como dueño del demo, sin contraseña, las veces que quieran.`
-          : 'Toda línea tiene su demo y se crea sola. Si no apareció (la app no respondió), créalo aquí.'}</p></div>
-      <div class="dw-row" style="gap:6px">${d ? `<button class="btn btn-sm btn-primary" type="button" data-pshare="${esc(d.url)}" data-pname="" data-kind="demo"><i class="bi bi-share"></i>Compartir link</button>
-        <a class="btn btn-sm btn-outline-secondary" href="${esc(d.url)}" target="_blank" rel="noopener" title="Abrir el demo"><i class="bi bi-box-arrow-up-right"></i></a>
-        <div class="dropdown"><button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Opciones del demo"><i class="bi bi-three-dots"></i></button><ul class="dropdown-menu dropdown-menu-end">
-          <li><button class="dropdown-item" type="button" data-dlink><i class="bi bi-arrow-repeat me-2"></i>Link nuevo (el anterior deja de servir)</button></li></ul></div>`
-        : `<button class="btn btn-sm btn-primary" type="button" data-dcrear><i class="bi bi-plus-lg"></i>Crear demo</button>`}</div></div>
-      ${list.length ? `<details style="margin-top:8px"><summary class="small">${d ? 'Usar otro negocio como demo' : 'Usar un negocio que ya existe'}</summary>
-        <div class="dw-row" style="margin-top:8px;flex-wrap:nowrap"><select class="form-select form-select-sm" data-dsel>${d ? '' : '<option value="">Elige…</option>'}${opts}</select><button class="btn btn-sm btn-outline-secondary" type="button" data-dset>Usar</button></div></details>` : ''}</div>`;
-  }
   $('#bizBody').addEventListener('click', async (e) => {
     const sh = e.target.closest('[data-pshare]');
     if (sh) { e.stopImmediatePropagation(); showInvite(sh.dataset.pshare, sh.dataset.pname, sh.dataset.kind || 'reclamar'); $('#inviteBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
@@ -296,24 +280,6 @@ Admin.tab('negocios', (A) => {
     if (!(await sure('¿Borrar este negocio por activar? Su link deja de servir.', 'Borrar', true))) return;
     try { await api(`platform/${del.dataset.papp}/pending/${encodeURIComponent(del.dataset.pdel)}`, { method: 'DELETE' }); toast('Borrado'); loadBiz(); } catch (x) { toast(x.message); }
   }, true);
-  $('#bizDemo').addEventListener('click', async (e) => {
-    const key = linea; if (!key) return;
-    const sh = e.target.closest('[data-pshare]');
-    if (sh) { showInvite(sh.dataset.pshare, '', 'demo'); $('#inviteBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
-    const run = async (btn, req, msg) => { btn.disabled = true; try { const r = await req(); toast(msg); if (r?.url) showInvite(r.url, '', 'demo'); await loadBiz(); } catch (x) { toast(x.message); btn.disabled = false; } };
-    let b;
-    if ((b = e.target.closest('[data-dcrear]'))) {
-      const an = plat.apps.find((a) => a.key === key).name;
-      if (!(await sure(`¿Crear el negocio «Demo ${an}»? No se bloquea, tiene todos los módulos y queda con un link para entrar sin contraseña.`, 'Crear demo', false))) return;
-      run(b, () => api(`platform/${key}/demo/crear`, { method: 'POST' }), 'Demo creado');
-    } else if ((b = e.target.closest('[data-dlink]'))) {
-      if (!(await sure('¿Crear un link nuevo? El link anterior deja de servir.', 'Link nuevo', true))) return;
-      run(b, () => api(`platform/${key}/demo/link`, { method: 'POST' }), 'Link nuevo listo');
-    } else if ((b = e.target.closest('[data-dset]'))) {
-      const id = $('[data-dsel]', $('#bizDemo')).value; if (!id) return;
-      run(b, () => api(`platform/${key}/demo`, { method: 'PUT', body: { business_id: id } }), 'Demo listo');
-    }
-  });
 
   function renderBiz(keepDetail = false) {
     const q = norm(bizQ.trim()), enLista = !!linea || !!q;
@@ -334,7 +300,6 @@ Admin.tab('negocios', (A) => {
         .filter((p) => bizFilter === 'todos' && (!q || norm(p.name).includes(q)));
       $('#bizBody').innerHTML = pend.map((p) => pendHtml(p, app ? app.key : p._app, !app)).join('') + (rows.length ? rows.map((b) => cardHtml(b, !app)).join('')
         : pend.length ? '' : `<div class="dw-empty" style="grid-column:1/-1">${inApp.length ? 'Ningún negocio coincide con el filtro.' : 'Aún no hay negocios aquí. Crea el primero con «Nuevo negocio».'}</div>`);
-      $('#bizDemo').innerHTML = app && !q ? demoHtml(app) : '';
     }
     if (bizSel && biz.some((b) => b.id === bizSel)) { if (!keepDetail) renderDetail(); } else if (bizSel) { bizSel = null; closeDrawer(); }
   }
@@ -441,6 +406,42 @@ Admin.tab('negocios', (A) => {
     } catch (x) { box.innerHTML = `<h3>Bitácora</h3><p class="text-danger small">${esc(x.message)}</p>`; }
   }
 
+  /* ---------- Negocio / Demo: interruptor y su link (acceso.js) ----------
+     Negocio → link de registro: quien lo abre queda como dueño y crea su contraseña (luego arma su equipo en la app).
+     Demo → link que entra sin contraseña, las veces que quieran. */
+  async function loadAcceso(b) {
+    const box = $('#bizAcceso'); if (!box) return;
+    const app = bizApp, id = b.id;
+    let d;
+    try { d = await api(bizPath(id, '/acceso')); } catch (x) { box.innerHTML = `<p class="text-danger small m-0">${esc(x.message)}</p>`; return; }
+    if (bizSel !== id || bizApp !== app) return;
+    const url = d.demo ? d.demo_url : d.reg_url, kind = d.demo ? 'demo' : 'reclamar';
+    const usado = !d.demo && d.reg_used_at;
+    box.innerHTML = `<div class="dw-row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Tipo">
+          <button type="button" class="btn ${d.demo ? 'btn-outline-secondary' : 'btn-primary'}" data-acc="0"><i class="bi bi-shop"></i>Negocio</button>
+          <button type="button" class="btn ${d.demo ? 'btn-primary' : 'btn-outline-secondary'}" data-acc="1"><i class="bi bi-play-circle"></i>Demo</button></div>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-accnew title="Link nuevo (el anterior deja de servir)"><i class="bi bi-arrow-repeat"></i></button></div>
+      <p class="text-body-secondary" style="font-size:12px;margin:8px 0 6px">${d.demo
+        ? `<b>Link del demo</b>: entra como el dueño, sin contraseña, las veces que quieran. ${fmtN(d.visits)} ${d.visits === 1 ? 'ingreso' : 'ingresos'}${d.last_visit ? ` · último ${ago(d.last_visit)}` : ''}.`
+        : usado ? `<b>Link de registro</b>: ya lo usó ${esc(d.reg_email || '')} el ${fmtDate(d.reg_used_at)} y quedó como dueño. Pide uno nuevo si hace falta.`
+        : '<b>Link de registro</b>: quien lo abra escribe su nombre y correo, queda como <b>dueño</b> y crea su contraseña. Luego organiza su equipo en la app. Sirve una vez.'}</p>
+      ${usado ? '' : inviteHtml(url, '', kind).replace(/^<div class="newkey"><p[\s\S]*?<\/p>/, '<div>')}`;
+    box.onclick = async (e) => {
+      const t = e.target.closest('[data-acc]');
+      if (t) {
+        const demo = t.dataset.acc === '1'; if (demo === d.demo) return;
+        if (!(await sure(demo ? `¿Volver «${b.name}» un demo? Con su link cualquiera entra como el dueño, sin contraseña.` : `¿Volver «${b.name}» un negocio? Su link de demo deja de servir.`, demo ? 'Volver demo' : 'Volver negocio', demo))) return;
+        try { await api(bizPath(id, '/acceso'), { method: 'PUT', body: { demo } }); toast(demo ? 'Ahora es demo' : 'Ahora es negocio'); await loadBiz(); } catch (x) { toast(x.message); }
+        return;
+      }
+      if (e.target.closest('[data-accnew]')) {
+        if (!(await sure('¿Crear un link nuevo? El anterior deja de servir.', 'Link nuevo', true))) return;
+        try { await api(bizPath(id, '/acceso/link'), { method: 'POST', body: { tipo: d.demo ? 'demo' : 'registro' } }); toast('Link nuevo listo'); loadAcceso(b); } catch (x) { toast(x.message); }
+      }
+    };
+  }
+
   async function renderDetail() {
     const b = biz.find((x) => x.id === bizSel); if (!b) return;
     const app = appCfg(), s = subState(b), price = b.plan?.precio ?? plat.prices[bizApp] ?? 0;
@@ -452,6 +453,7 @@ Admin.tab('negocios', (A) => {
         <div style="min-width:0"><span class="text-body-secondary small"><i class="bi ${appIc(bizApp)}"></i> ${esc(app.name)}</span><h2 style="margin:2px 0 6px" class="text-truncate">${esc(b.etiqueta || b.name)}</h2><span class="st ${s.k}">${s.t}</span></div>
         <button class="btn-close" type="button" data-close aria-label="Cerrar"></button></div>
       <div class="dw-row" style="margin-top:10px">${owner ? `<button class="btn btn-sm btn-primary" data-sso="${esc(b.id)}"><i class="bi bi-box-arrow-in-right"></i>Entrar como dueño</button>` : ''}${loginUrl(b) ? `<button class="btn btn-sm btn-outline-secondary" data-loginlink title="Link de ingreso a la app"><i class="bi bi-link-45deg"></i></button>` : ''}${app.url && b.slug && bizApp === 'citas' ? `<a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener" href="${esc(app.url)}/${esc(b.slug)}" title="Ver reservas"><i class="bi bi-box-arrow-up-right"></i></a>` : ''}</div>
+      <div class="sub" id="bizAcceso" style="margin-top:12px"><p class="text-body-secondary small m-0">Cargando links…</p></div>
       <div class="btn-group d-flex" id="bizTabs" role="tablist" aria-label="Detalle del negocio" style="margin:14px 0 0">${BIZ_TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="btn btn-sm btn-outline-secondary ${k === bizTab ? 'active' : ''}" aria-selected="${k === bizTab}" data-btab="${k}"><i class="bi ${ic}"></i>${l}</button>`).join('')}</div>
       ${pane('negocio', `<div class="bizgrid">
         <div class="sub"><h3>Datos del negocio</h3>
@@ -494,6 +496,7 @@ Admin.tab('negocios', (A) => {
       ${pane('bitacora', '<div class="sub" id="bizLog" style="margin-top:14px"><h3>Bitácora</h3><p class="text-body-secondary" style="margin:0">Cargando…</p></div>')}`;
     wireLock(el);
     loadMods(b);
+    loadAcceso(b);
     if (bizTab === 'bitacora') loadLog(b);
     const pay = $('#payForm', el);
     pay.elements.months.addEventListener('input', () => { pay.elements.amount.value = price * (parseInt(pay.elements.months.value, 10) || 0); });
@@ -615,7 +618,7 @@ Admin.tab('negocios', (A) => {
       loadBiz();
     } catch (x) { if (err) err.textContent = x.message; else toast(x.message); }
   });
-  document.addEventListener('click', (e) => { const c = e.target.closest('#inviteBox [data-copy], #userInvite [data-copy], [data-xinvite] [data-copy]'); if (c) copy(c.dataset.copy); });
+  document.addEventListener('click', (e) => { const c = e.target.closest('#inviteBox [data-copy], #userInvite [data-copy], #bizAcceso [data-copy], [data-xinvite] [data-copy]'); if (c) copy(c.dataset.copy); });
 
   // Pasar la propiedad a alguien del equipo.
   document.addEventListener('click', async (e) => {

@@ -13,7 +13,6 @@ import { blogPublic } from './blog.js';
 import { publicValidate } from './central.js';
 import { purgeArchived } from './platform.js';
 import { runModulosDaily } from './modulos.js';
-import { ensureDemos } from './acceso.js';
 import { runAgentesDiwilo } from './propias.js';
 import { callAI } from './index.js';
 
@@ -45,8 +44,6 @@ export default {
     ctx.waitUntil(purgeArchived(env));
     // Módulos: reenvía a los negocios cuya lista cambió (fechas que empiezan o terminan, envíos que fallaron, módulos nuevos)
     ctx.waitUntil(runModulosDaily(env));
-    // Toda línea tiene su demo: si una línea nueva aún no lo tiene, se crea solo (acceso.js).
-    ctx.waitUntil(ensureDemos(env));
     // Gastos recurrentes y automatizaciones de Marketing y Finanzas: los corre Diwilo Modulos (su propio cron).
     // Agentes de Diwilo del módulo IA (blog, videos…): diarios todos los días, semanales los lunes. Sus herramientas propias viven aquí.
     ctx.waitUntil(runAgentesDiwilo(env, callAI));

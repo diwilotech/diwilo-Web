@@ -73,11 +73,11 @@ try {
       ok(await p.evaluate(() => !document.querySelector('#priceBtn')), `${tag}: sigue el botón de precios y pruebas`);
       ok(await p.evaluate(() => document.querySelectorAll('#bizLineas [data-linea]').length === 5), `${tag}: Negocios sin el resumen por líneas`);
       await p.evaluate(() => document.querySelector('#bizLineas [data-linea]').click()); await wait(300);
-      ok(await p.evaluate(() => /Demo de/.test(document.querySelector('#bizDemo')?.textContent || '')), `${tag}: la línea no muestra su demo`);
       ok(await p.evaluate(() => !!document.querySelector('#bizBody .estado-fecha')), `${tag}: Estado sin la fecha debajo`);
       ok(await p.evaluate(() => !!document.querySelector('#bizBody .mchip.on') && !!document.querySelector('#bizBody .mchip:not(.on)')), `${tag}: la tarjeta no muestra módulos activos e inactivos`);
       await p.evaluate(() => document.querySelector('#bizBody [data-biz]').click()); await wait(700);
       ok(await p.evaluate(() => document.querySelector('#bizDrawer').classList.contains('show') && document.querySelectorAll('#bizMods [data-mt]').length === 2), `${tag}: la ficha a la derecha no abrió con los módulos`);
+      ok(await p.evaluate(() => document.querySelectorAll('#bizAcceso [data-acc]').length === 2), `${tag}: la ficha no tiene el interruptor Negocio / Demo`);
       await p.evaluate(() => document.querySelector('#bizDetail [data-close]')?.click()); await wait(500);
       await p.evaluate(() => document.querySelector('#bizCrumb [data-back]')?.click()); await wait(200);
       // Finanzas y Marketing: la página del módulo ocupa el espacio como en las apps, sin título repetido

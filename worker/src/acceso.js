@@ -1,23 +1,27 @@
 /**
- * Acceso a los negocios sin pedir el correo del dueño al crearlos, y demos por línea (app).
+ * Acceso a los negocios sin pedir el correo del dueño, y demos.
  *
  * Negocio por reclamar: desde /admin se crea sin correo; queda aquí (tabla biz_pending) con un link
  * para compartir, /unirse/<token>. Quien lo abre escribe su nombre y correo: en ese momento se crea el
  * negocio en la app con esa persona como dueña (y su plan de módulos), y se la lleva a crear su
  * contraseña. El link sirve una sola vez. Los días de prueba cuentan desde que se reclama.
  *
- * Demo: cada línea puede tener un negocio de demostración (tabla biz_demos) con un link fijo,
- * /demo/<token>, que se puede compartir y abrir las veces que se quiera: entra como el dueño del demo
- * con el pase de un solo uso de la app (el mismo de «Entrar como dueño»). Se puede cambiar el link.
+ * Links de cada negocio (tabla biz_links, uno por negocio). En la ficha del negocio un interruptor lo
+ * pasa entre «Negocio» y «Demo»:
+ *   - Negocio → link de registro /unirse/<reg_token>: quien lo abre escribe su nombre y correo, queda
+ *     como DUEÑO de ese negocio y va a crear su contraseña (no hay que asignar el dueño a mano; luego
+ *     organiza su equipo dentro de la app). Sirve una vez; se puede pedir uno nuevo.
+ *   - Demo → link /demo/<demo_token>: entra como el dueño del negocio, sin contraseña, las veces que
+ *     se quiera (pase de un solo uso de la app, el mismo de «Entrar como dueño»). Una línea puede tener
+ *     varios demos; cualquier negocio se vuelve demo y vuelve a ser negocio.
  *
- *   POST   /admin/api/platform/:app/businesses        sin owner_email → { pending: true, token, share_url }
- *   DELETE /admin/api/platform/:app/pending/:token    borrar un negocio por reclamar
- *   PUT    /admin/api/platform/:app/demo               { business_id } elige el negocio demo
- *   POST   /admin/api/platform/:app/demo/crear         crea «Demo <App>» (sin bloqueo, plan con todo) y lo deja como demo
- *   POST   /admin/api/platform/:app/demo/link          link nuevo (el anterior deja de servir)
- *   DELETE /admin/api/platform/:app/demo               quitar el demo (el negocio no se borra)
- *   GET    /unirse/:token  ·  POST /unirse/:token      (públicas) reclamar el negocio
- *   GET    /demo/:token                                 (pública) entrar al demo
+ *   POST   /admin/api/platform/:app/businesses                 sin owner_email → { pending: true, token, share_url }
+ *   DELETE /admin/api/platform/:app/pending/:token             borrar un negocio por reclamar
+ *   GET    /admin/api/platform/:app/businesses/:id/acceso      { demo, demo_url, reg_url, reg_used_at, reg_email, visits, last_visit }
+ *   PUT    /admin/api/platform/:app/businesses/:id/acceso      { demo: true|false }
+ *   POST   /admin/api/platform/:app/businesses/:id/acceso/link { tipo: 'demo'|'registro' } link nuevo (el anterior deja de servir)
+ *   GET    /unirse/:token  ·  POST /unirse/:token               (públicas) reclamar el negocio (por reclamar o existente)
+ *   GET    /demo/:token                                          (pública) entrar al demo
  */
 import { APPS, AppError, callApp } from './platform.js';
 import { onBusinessCreated } from './modulos.js';
@@ -28,10 +32,37 @@ export async function ensureAcceso(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS biz_pending (token TEXT PRIMARY KEY, app TEXT NOT NULL, name TEXT NOT NULL, slug TEXT, plan_id INTEGER, trial_days INTEGER,
       created_by TEXT, created_at INTEGER NOT NULL, claimed_at INTEGER, claimed_email TEXT, business_id TEXT)`),
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS biz_demos (app TEXT PRIMARY KEY, business_id TEXT NOT NULL, token TEXT NOT NULL UNIQUE, updated_at INTEGER NOT NULL,
-      visits INTEGER NOT NULL DEFAULT 0, last_visit INTEGER)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS biz_links (app TEXT NOT NULL, business_id TEXT NOT NULL, demo INTEGER NOT NULL DEFAULT 0,
+      demo_token TEXT NOT NULL UNIQUE, reg_token TEXT NOT NULL UNIQUE, reg_used_at INTEGER, reg_email TEXT,
+      visits INTEGER NOT NULL DEFAULT 0, last_visit INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY (app, business_id))`),
   ]);
+  await limpiarDemosAutomaticos(env);
   ready = true;
+}
+
+/**
+ * Una sola vez: el 2026-12-08 se crearon solos negocios «Demo <App>» (dueño <correo>+demo-<app>@…) en cada
+ * línea. No eran la idea: cada línea ya tenía sus demos. Se archivan (se pueden restaurar 20 días) y se
+ * deja de usar la tabla vieja biz_demos (un demo por línea).
+ */
+async function limpiarDemosAutomaticos(env) {
+  const k = 'acceso_limpieza_demos_auto';
+  const hecho = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(k).first().catch(() => null);
+  if (hecho) return;
+  await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(k, String(Date.now())).run();
+  for (const app of Object.keys(APPS)) {
+    try {
+      const { businesses = [] } = await callApp(env, app, 'GET', '/businesses');
+      for (const b of businesses) {
+        const owner = b.users?.find((u) => u.role === 'owner');
+        if (b.name === `Demo ${APPS[app].name}` && owner && owner.email.includes(`+demo-${app}@`)) {
+          await callApp(env, app, 'DELETE', `/businesses/${encodeURIComponent(b.id)}`);
+          await env.DB.prepare('INSERT INTO events (ts, type, path, label) VALUES (?, ?, ?, ?)').bind(Date.now(), 'admin', '/admin', `sistema: archivó el demo automático «${b.name}» de ${APPS[app].name}`).run().catch(() => {});
+        }
+      }
+    } catch (e) { console.error('limpieza demos', app, e.message); }
+  }
+  await env.DB.prepare('DROP TABLE IF EXISTS biz_demos').run().catch(() => {});
 }
 
 const newToken = () => {
@@ -60,93 +91,59 @@ export async function createPending(env, app, b, adminEmail) {
   return { pending: true, token, name, share_url: shareUrl(token) };
 }
 
-export async function listAcceso(env, app, adminEmail) {
-  await ensureDemo(env, app, adminEmail);
+// Para la lista de la línea: negocios por reclamar y cuáles negocios son demo.
+export async function listAcceso(env, app) {
+  await ensureAcceso(env);
   const [p, d] = await Promise.all([
     env.DB.prepare('SELECT token, name, slug, created_at, created_by FROM biz_pending WHERE app = ? AND claimed_at IS NULL ORDER BY created_at DESC').bind(app).all(),
-    env.DB.prepare('SELECT business_id, token, visits, last_visit FROM biz_demos WHERE app = ?').bind(app).first(),
+    env.DB.prepare('SELECT business_id, demo_token, visits, last_visit FROM biz_links WHERE app = ? AND demo = 1').bind(app).all(),
   ]);
   return {
     pending: p.results.map((r) => ({ ...r, share_url: shareUrl(r.token) })),
-    demo: d?.business_id ? { business_id: d.business_id, url: demoUrl(d.token), visits: d.visits, last_visit: d.last_visit } : null,
+    demos: d.results.map((r) => ({ business_id: r.business_id, url: demoUrl(r.demo_token), visits: r.visits, last_visit: r.last_visit })),
   };
 }
 
-export async function accesoRoute(req, env, app, resource, id, adminEmail) {
+export async function accesoRoute(req, env, app, resource, id) {
   await ensureAcceso(env);
-  const M = req.method;
-  if (resource === 'pending' && id && M === 'DELETE') {
+  if (resource === 'pending' && id && req.method === 'DELETE') {
     await env.DB.prepare('DELETE FROM biz_pending WHERE token = ? AND app = ? AND claimed_at IS NULL').bind(id, app).run();
     return { ok: true };
-  }
-  if (resource !== 'demo') return null;
-  const setDemo = async (businessId) => {
-    const cur = await env.DB.prepare('SELECT token FROM biz_demos WHERE app = ?').bind(app).first();
-    const token = cur?.token || newToken();
-    await env.DB.prepare('INSERT INTO biz_demos (app, business_id, token, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(app) DO UPDATE SET business_id = excluded.business_id, updated_at = excluded.updated_at')
-      .bind(app, businessId, token, Date.now()).run();
-    return { business_id: businessId, url: demoUrl(token) };
-  };
-  if (!id && M === 'PUT') {
-    const b = await req.json().catch(() => ({}));
-    if (!b.business_id) throw new AppError(400, 'Elige el negocio del demo');
-    await callApp(env, app, 'GET', `/businesses/${encodeURIComponent(b.business_id)}`);
-    return setDemo(String(b.business_id));
-  }
-  if (!id && M === 'DELETE') {
-    await env.DB.prepare('DELETE FROM biz_demos WHERE app = ?').bind(app).run();
-    return { ok: true };
-  }
-  if (id === 'link' && M === 'POST') {
-    const r = await env.DB.prepare('UPDATE biz_demos SET token = ?, updated_at = ? WHERE app = ?').bind(newToken(), Date.now(), app).run();
-    if (!r.meta.changes) throw new AppError(404, 'Esta línea aún no tiene demo');
-    return (await listAcceso(env, app)).demo;
-  }
-  if (id === 'crear' && M === 'POST') {
-    const r = await createDemo(env, app, adminEmail);
-    return { ...(await setDemo(r.business_id)), invite_url: r.invite_url };
   }
   return null;
 }
 
-// Crear el demo: dueño con un correo de Diwilo (correo+demo-<app>), sin bloqueo y con el plan que tiene todos los módulos (sin datos).
-async function createDemo(env, app, adminEmail) {
-  const [user, dom] = String(adminEmail || 'demo@diwilo.com').split('@');
-  const owner = `${user.split('+')[0]}+demo-${app}@${dom}`;
-  const name = `Demo ${APPS[app].name}`;
-  const slug = APPS[app].slug ? `demo-${app}` : undefined;
-  const r = await callApp(env, app, 'POST', '/businesses', { name, slug, owner_email: owner, owner_name: 'Demo', paid_until: null });
-  if (!r.id) throw new AppError(502, 'La app no devolvió el negocio del demo');
-  const plan = await env.DB.prepare('SELECT id FROM mod_plans WHERE app = ? ORDER BY todos DESC, por_defecto DESC, id LIMIT 1').bind(app).first().catch(() => null);
-  await onBusinessCreated(env, app, r.id, name, plan?.id, adminEmail);
-  const base = appBase(env, app);
-  return { business_id: r.id, invite_url: r.invite_path && base ? base + r.invite_path : null };
+// Links de un negocio (se crean la primera vez que se piden).
+async function linksOf(env, app, id) {
+  let r = await env.DB.prepare('SELECT * FROM biz_links WHERE app = ? AND business_id = ?').bind(app, id).first();
+  if (!r) {
+    await env.DB.prepare('INSERT OR IGNORE INTO biz_links (app, business_id, demo_token, reg_token, updated_at) VALUES (?, ?, ?, ?, ?)').bind(app, id, newToken(), newToken(), Date.now()).run();
+    r = await env.DB.prepare('SELECT * FROM biz_links WHERE app = ? AND business_id = ?').bind(app, id).first();
+  }
+  return { demo: !!r.demo, demo_url: demoUrl(r.demo_token), reg_url: shareUrl(r.reg_token), reg_used_at: r.reg_used_at, reg_email: r.reg_email, visits: r.visits, last_visit: r.last_visit };
 }
 
-/**
- * Toda línea tiene su demo: si una línea conectada aún no lo tiene (línea nueva), se crea solo.
- * Lo llaman la lista de negocios de la línea y el cron diario. Una fila con business_id '' es el
- * candado mientras se crea (si quedó colgada más de 10 min, se vuelve a intentar).
- */
-export async function ensureDemo(env, app, adminEmail) {
+export async function accesoNegocio(req, env, app, id, sub, adminEmail) {
   await ensureAcceso(env);
-  if (!APPS[app] || !(env[APPS[app].binding] || env[APPS[app].url])) return null;
-  const t = Date.now();
-  await env.DB.prepare("DELETE FROM biz_demos WHERE app = ? AND business_id = '' AND updated_at < ?").bind(app, t - 600000).run();
-  const lock = await env.DB.prepare("INSERT OR IGNORE INTO biz_demos (app, business_id, token, updated_at) VALUES (?, '', ?, ?)").bind(app, newToken(), t).run();
-  if (!lock.meta.changes) return null; // ya tiene demo (o se está creando)
-  try {
-    const r = await createDemo(env, app, adminEmail);
-    await env.DB.prepare('UPDATE biz_demos SET business_id = ?, updated_at = ? WHERE app = ?').bind(r.business_id, Date.now(), app).run();
-    return r;
-  } catch (e) {
-    console.error('demo automático', app, e.message);
-    await env.DB.prepare("DELETE FROM biz_demos WHERE app = ? AND business_id = ''").bind(app).run();
-    return null;
+  const M = req.method;
+  if (!sub && M === 'GET') return linksOf(env, app, id);
+  const b = await req.json().catch(() => ({}));
+  const audit = (label) => env.DB.prepare('INSERT INTO events (ts, type, path, label) VALUES (?, ?, ?, ?)').bind(Date.now(), 'admin', '/admin', `${adminEmail || 'admin'}: ${label}`.slice(0, 300)).run().catch(() => {});
+  if (!sub && M === 'PUT') {
+    const biz = await callApp(env, app, 'GET', `/businesses/${encodeURIComponent(id)}`); // que exista
+    await linksOf(env, app, id);
+    await env.DB.prepare('UPDATE biz_links SET demo = ?, updated_at = ? WHERE app = ? AND business_id = ?').bind(b.demo ? 1 : 0, Date.now(), app, id).run();
+    await audit(`${b.demo ? 'volvió demo' : 'volvió negocio'} «${biz.name}» de ${APPS[app].name}`);
+    return linksOf(env, app, id);
   }
-}
-export async function ensureDemos(env) {
-  for (const app of Object.keys(APPS)) await ensureDemo(env, app).catch(() => {});
+  if (sub === 'link' && M === 'POST') {
+    await linksOf(env, app, id);
+    const sql = b.tipo === 'demo' ? 'UPDATE biz_links SET demo_token = ?, updated_at = ? WHERE app = ? AND business_id = ?'
+      : 'UPDATE biz_links SET reg_token = ?, reg_used_at = NULL, reg_email = NULL, updated_at = ? WHERE app = ? AND business_id = ?';
+    await env.DB.prepare(sql).bind(newToken(), Date.now(), app, id).run();
+    return linksOf(env, app, id);
+  }
+  return null;
 }
 
 /* ---------- páginas públicas ---------- */
@@ -170,7 +167,8 @@ const claimForm = (p, err = '', v = {}) => page(`Tu negocio en ${APPS[p.app].nam
 export async function unirsePublic(req, env, token) {
   await ensureAcceso(env);
   const p = await env.DB.prepare('SELECT * FROM biz_pending WHERE token = ?').bind(token).first();
-  if (!p || !APPS[p.app]) return page('Link no válido', '<h1>Este link no es válido</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
+  if (!p) return registroPublic(req, env, token);
+  if (!APPS[p.app]) return page('Link no válido', '<h1>Este link no es válido</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
   const base = appBase(env, p.app);
   if (p.claimed_at) return page('Negocio ya activado', `<h1>${esc(p.name)} ya tiene dueño</h1><p>Este link ya se usó. Entra con tu correo y contraseña.</p>${base ? `<a class="btn" href="${esc(base)}/">Ir a ${esc(APPS[p.app].name)}</a>` : ''}`, 410);
   if (req.method !== 'POST') return claimForm(p);
@@ -197,14 +195,41 @@ export async function unirsePublic(req, env, token) {
   return go ? Response.redirect(go, 303) : page('Listo', `<h1>¡Listo!</h1><p>${esc(p.name)} ya está activo.</p>`);
 }
 
+// Link de registro de un negocio que ya existe: quien lo abre queda como dueño y va a crear su contraseña.
+async function registroPublic(req, env, token) {
+  const l = await env.DB.prepare('SELECT * FROM biz_links WHERE reg_token = ?').bind(token).first();
+  const malo = () => page('Link no válido', '<h1>Este link no es válido</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
+  if (!l || l.demo || !APPS[l.app]) return malo();
+  let biz;
+  try { biz = await callApp(env, l.app, 'GET', `/businesses/${encodeURIComponent(l.business_id)}`); } catch { return malo(); }
+  const p = { app: l.app, name: biz.name }, base = appBase(env, l.app);
+  if (l.reg_used_at) return page('Link ya usado', `<h1>${esc(biz.name)} ya tiene dueño</h1><p>Este link ya se usó. Entra con tu correo y contraseña.</p>${base ? `<a class="btn" href="${esc(base)}/">Ir a ${esc(APPS[l.app].name)}</a>` : ''}`, 410);
+  if (req.method !== 'POST') return claimForm(p);
+  const f = await req.formData().catch(() => null);
+  const name = String(f?.get('name') || '').trim().slice(0, 100);
+  const email = String(f?.get('email') || '').trim().toLowerCase().slice(0, 254);
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return claimForm(p, 'Revisa tu nombre y tu correo.', { name, email });
+  const lock = await env.DB.prepare('UPDATE biz_links SET reg_used_at = ?, reg_email = ? WHERE reg_token = ? AND reg_used_at IS NULL').bind(Date.now(), email, token).run();
+  if (!lock.meta.changes) return registroPublic(new Request(req.url), env, token);
+  let r;
+  try { r = await callApp(env, l.app, 'POST', `/businesses/${encodeURIComponent(l.business_id)}/users`, { email, name, role: 'owner' }); }
+  catch (e) {
+    await env.DB.prepare('UPDATE biz_links SET reg_used_at = NULL, reg_email = NULL WHERE reg_token = ?').bind(token).run();
+    return claimForm(p, e.status === 400 || e.status === 409 ? e.message : 'No pudimos registrarte en este momento. Intenta de nuevo en un rato.', { name, email });
+  }
+  await env.DB.prepare('INSERT INTO events (ts, type, path, label) VALUES (?, ?, ?, ?)').bind(Date.now(), 'admin', '/unirse', `${email} quedó como dueño de «${biz.name}» en ${APPS[l.app].name} (link de registro)`.slice(0, 300)).run().catch(() => {});
+  const go = r.invite_path && base ? base + r.invite_path : base ? base + '/' : null;
+  return go ? Response.redirect(go, 303) : page('Listo', `<h1>¡Listo!</h1><p>Ya eres dueño de ${esc(biz.name)}.</p>`);
+}
+
 export async function demoPublic(env, token) {
   await ensureAcceso(env);
-  const d = await env.DB.prepare('SELECT * FROM biz_demos WHERE token = ?').bind(token).first();
-  if (!d || !d.business_id || !APPS[d.app]) return page('Demo no disponible', '<h1>Este demo no está disponible</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
+  const d = await env.DB.prepare('SELECT * FROM biz_links WHERE demo_token = ? AND demo = 1').bind(token).first();
+  if (!d || !APPS[d.app]) return page('Demo no disponible', '<h1>Este demo no está disponible</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
   const base = appBase(env, d.app);
   try {
     const r = await callApp(env, d.app, 'POST', `/businesses/${encodeURIComponent(d.business_id)}/sso`);
-    await env.DB.prepare('UPDATE biz_demos SET visits = visits + 1, last_visit = ? WHERE app = ?').bind(Date.now(), d.app).run();
+    await env.DB.prepare('UPDATE biz_links SET visits = visits + 1, last_visit = ? WHERE app = ? AND business_id = ?').bind(Date.now(), d.app, d.business_id).run();
     return new Response(null, { status: 302, headers: { location: base + r.path, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
   } catch (e) {
     console.error('demo', d.app, e.message);
