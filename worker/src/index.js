@@ -21,6 +21,7 @@ import { checkBudget, recordUsage, usageApi, BudgetError, QUOTA_MSG } from './us
 import { adminEmail, adminAccess, getPrefs, setPrefs } from './access.js';
 import { teamApi } from './team.js';
 import { platformApi } from './platform.js';
+import { unirsePublic, demoPublic } from './acceso.js';
 import { modulosApi } from './modulos.js';
 import { blogAdmin } from './blog.js';
 import { brandApi, centralLeadCreated, centralLeadStatus, cardsApi, publicCard, publicWhatsapp } from './central.js';
@@ -681,6 +682,9 @@ export default {
         const r = await env.MODULOS.googleCallback(url.search);
         return new Response(r.html, { status: r.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
       }
+      // Reclamar un negocio creado sin correo y entrar a un demo (links que se comparten; acceso.js)
+      if (/^\/unirse\/[\w-]{10,64}$/.test(path) && (req.method === 'GET' || req.method === 'POST')) return unirsePublic(req, env, path.slice(8));
+      if (/^\/demo\/[\w-]{10,64}$/.test(path) && req.method === 'GET') return demoPublic(env, path.slice(6));
       if (path.startsWith('/wa/')) return publicWhatsapp(req, env, ctx, decodeURIComponent(path.slice(4)));
       if (path.startsWith('/c/')) return publicCard(req, env, decodeURIComponent(path.slice(3)));
       if (path.startsWith('/v1/')) return externalApi(req, env, path, url);

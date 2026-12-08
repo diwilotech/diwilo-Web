@@ -10,7 +10,8 @@
  *   GET    /admin/api/platform                                   apps + precios + días de prueba
  *   POST   /admin/api/platform/config                            { trial_days, trial_<app>, price_<app> }
  *   GET    /admin/api/platform/:app/businesses
- *   POST   /admin/api/platform/:app/businesses                   { name, slug?, owner_email, owner_name?, trial_days?, plan_id? }  (módulos: modulos.js)
+ *   POST   /admin/api/platform/:app/businesses                   { name, slug?, owner_email?, owner_name?, trial_days?, plan_id? }  (módulos: modulos.js)
+ *          sin owner_email queda «por reclamar» con un link /unirse/<token>; demos por línea: ver acceso.js
  *   PATCH  /admin/api/platform/:app/businesses/:id               { name?, slug?, paid_until? }  slug = dirección (la vieja redirige)
  *   GET    /admin/api/platform/:app/businesses/:id/payments
  *   POST   /admin/api/platform/:app/businesses/:id/payments      { months, amount, note? }
@@ -35,6 +36,7 @@ export const APPS = {
 };
 import { centralPayment } from './central.js';
 import { onBusinessCreated, businessPlans } from './modulos.js';
+import { createPending, listAcceso, accesoRoute } from './acceso.js';
 
 const DEFAULT_TRIAL_DAYS = 15;
 export const ARCHIVE_DAYS = 20; // días que un negocio archivado se puede restaurar antes de borrarse
@@ -133,14 +135,20 @@ async function route(req, env, path, url, adminEmail) {
     return json(await config(env));
   }
 
+  // Negocios por reclamar y demo de la línea (acceso.js)
+  if (APPS[app] && (resource === 'pending' || resource === 'demo')) {
+    const r = await accesoRoute(req, env, app, resource, id, adminEmail);
+    return r ? json(r) : json({ error: 'no encontrado' }, 404);
+  }
   if (!APPS[app] || resource !== 'businesses') return json({ error: 'no encontrado' }, 404);
 
   if (!id && M === 'GET') {
     const archived = url.searchParams.get('archived') === '1';
-    const [{ businesses }, pays, plans] = await Promise.all([
+    const [{ businesses }, pays, plans, acceso] = await Promise.all([
       callApp(env, app, 'GET', archived ? '/businesses?archived=1' : '/businesses'),
       db.prepare(`SELECT business_id, MAX(ts) last_ts, SUM(amount) total FROM sub_payments WHERE app = ? GROUP BY business_id`).bind(app).all(),
       businessPlans(env, app),
+      archived ? {} : listAcceso(env, app).catch(() => ({})),
     ]);
     const byId = Object.fromEntries(pays.results.map((p) => [p.business_id, p]));
     const monthStart = new Date(today().slice(0, 8) + '01T05:00:00Z').getTime();
@@ -148,6 +156,8 @@ async function route(req, env, path, url, adminEmail) {
     return json({
       today: today(),
       month_income: month.n,
+      pending: acceso.pending || [], // creados sin correo: esperan que alguien los reclame con su link
+      demo: acceso.demo || null,
       businesses: businesses.map((b) => ({
         ...b,
         last_payment: byId[b.id]?.last_ts || null,
@@ -160,6 +170,8 @@ async function route(req, env, path, url, adminEmail) {
 
   if (!id && M === 'POST') {
     const b = await req.json().catch(() => ({}));
+    // Sin correo del dueño: queda por reclamar con un link para compartir (se crea en la app al reclamarlo).
+    if (!String(b.owner_email || '').trim()) return json(await createPending(env, app, b, adminEmail), 201);
     const trial = b.trial_days !== undefined && b.trial_days !== '' ? parseInt(b.trial_days, 10) : (await config(env)).trials[app];
     const r = await callApp(env, app, 'POST', '/businesses', {
       name: clip(b.name, 120), slug: clip(b.slug, 50) || undefined,

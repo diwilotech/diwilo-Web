@@ -5,7 +5,6 @@
     <div class="dropdown">
       <button class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más opciones" title="Más opciones"><i class="bi bi-three-dots"></i></button>
       <ul class="dropdown-menu dropdown-menu-end">
-        <li><button class="dropdown-item" type="button" id="priceBtn"><i class="bi bi-cash-coin me-2"></i>Precios y pruebas</button></li>
         <li><button class="dropdown-item" type="button" id="bizArchBtn" aria-pressed="false"><i class="bi bi-archive me-2"></i>Archivados <span class="badge text-bg-primary" id="bizArchCount" hidden></span></button></li>
         <li><hr class="dropdown-divider"></li>
         <li><button class="dropdown-item" type="button" id="mcpAdmBtn"><i class="bi bi-plug me-2"></i>Conectar asistente</button></li>
@@ -18,17 +17,17 @@
 
 <form class="dw-card" id="bizNew" style="margin-bottom:14px" hidden>
   <h2>Nuevo negocio</h2>
-  <p class="text-body-secondary" style="margin:4px 0 0;font-size:13px">Se crea el negocio con su dueño y se genera un link para que el dueño cree su contraseña.</p>
+  <p class="text-body-secondary" style="margin:4px 0 0;font-size:13px">El correo del dueño es opcional: si lo dejas vacío, recibes un link para compartir y quien lo abra queda como dueño (escribe su correo y crea su contraseña).</p>
   <div class="dw-form" style="margin-top:12px">
     <label class="dw-field">Línea<select class="form-select" name="app" required></select></label>
     <label class="dw-field">Nombre del negocio<input class="form-control" name="name" maxlength="120" required></label>
     <label class="dw-field" id="bizSlug">Slug (va en la URL)<input class="form-control" name="slug" maxlength="40" pattern="[a-z0-9\-]{3,40}" placeholder="mi-negocio"></label>
-    <label class="dw-field">Correo del dueño<input class="form-control" name="owner_email" type="email" required></label>
+    <label class="dw-field">Correo del dueño <span class="text-body-secondary">(opcional)</span><input class="form-control" name="owner_email" type="email" placeholder="Vacío = link para compartir"></label>
     <label class="dw-field">Nombre del dueño<input class="form-control" name="owner_name" maxlength="100"></label>
     <label class="dw-field">Días de prueba<input class="form-control" name="trial_days" type="number" min="0" max="365"></label>
     <label class="dw-field" id="bizPlan" hidden>Plan de módulos<select class="form-select" name="plan_id"></select></label>
   </div>
-  <div class="dw-row" style="margin-top:14px"><button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i>Crear e invitar</button><button class="btn btn-outline-secondary" type="button" data-cancel>Cancelar</button><span class="text-danger small" data-err></span></div>
+  <div class="dw-row" style="margin-top:14px"><button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i>Crear negocio</button><button class="btn btn-outline-secondary" type="button" data-cancel>Cancelar</button><span class="text-danger small" data-err></span></div>
 </form>
 <div id="inviteBox" style="margin-bottom:14px" hidden></div>
 <div class="dw-card" id="bizArchived" style="margin-bottom:14px" hidden></div>
@@ -46,6 +45,7 @@
   <div class="dw-grid" style="--min:250px" id="bizLineas"></div>
 </div>
 <div id="bizList" hidden>
+  <div id="bizDemo" style="margin-bottom:14px"></div>
   <div class="dw-grid" style="--min:290px" id="bizBody"></div>
 </div>
 </div>

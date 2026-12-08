@@ -10,6 +10,7 @@ Admin.tab('negocios', (A) => {
   const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
   let plat = null, bizApp = 'pedidos', newApp = 'pedidos', allBiz = [], biz = [], bizToday = '', bizSel = null;
   let lastMonthIncome = 0;
+  let acc = {}; // por app: { pending: [negocios creados sin correo, esperando que los reclamen], demo: { business_id, url, visits } }
   const ARCHIVE_DAYS = 20;
   let showArchived = false;
 
@@ -123,6 +124,8 @@ Admin.tab('negocios', (A) => {
   const LINK_TEXT = {
     registro: ['Link de registro', 'Al abrirlo crea su contraseña y entra. Sirve una sola vez.', 'Te invito a la app. Crea tu contraseña aquí:'],
     reset: ['Link para restablecer contraseña', 'Al abrirlo elige una contraseña nueva. Sirve una sola vez; su contraseña actual sigue funcionando hasta que lo use.', 'Restablece tu contraseña aquí:'],
+    reclamar: ['Link para activar el negocio', 'Compártelo con la persona: al abrirlo escribe su nombre y correo, queda como dueño y crea su contraseña. Sirve una sola vez.', 'Activa tu negocio en Diwilo aquí:'],
+    demo: ['Link del demo', 'Entra al demo sin contraseña. Se puede compartir y abrir las veces que quieras; si pides un link nuevo, el anterior deja de servir.', 'Prueba la app aquí:'],
     ingreso: ['Link de ingreso', 'Dirección para entrar con correo y contraseña; después de entrar lleva a cada quien a su negocio. Se puede compartir las veces que quieras.', 'Entra a la app aquí:'],
   };
   function inviteHtml(url, who, kind = 'registro') {
@@ -187,10 +190,10 @@ Admin.tab('negocios', (A) => {
   async function loadBiz() {
     $('#bizErr').textContent = '';
     const res = await Promise.all(plat.apps.filter((a) => a.connected).map(async (a) => { try { return { a, d: await api(`platform/${a.key}/businesses`) }; } catch (e) { return { a, e }; } }));
-    allBiz = []; lastMonthIncome = 0;
+    allBiz = []; lastMonthIncome = 0; acc = {};
     const errs = [];
     for (const { a, d, e } of res) {
-      if (d) { d.businesses.forEach((b) => allBiz.push({ ...b, _app: a.key })); bizToday = d.today; lastMonthIncome += d.month_income || 0; }
+      if (d) { acc[a.key] = { pending: d.pending || [], demo: d.demo || null }; d.businesses.forEach((b) => allBiz.push({ ...b, _app: a.key })); bizToday = d.today; lastMonthIncome += d.month_income || 0; }
       else if (e.message === 'sesión') return;
       else errs.push(`${a.name}: ${e.message}`);
     }
@@ -215,10 +218,11 @@ Admin.tab('negocios', (A) => {
     $('#bizLineas').innerHTML = lineas().map((a) => {
       const list = allBiz.filter((b) => b._app === a.key), c = cuenta(list), m = mods[a.key];
       const seg = (k) => (c[k] ? `<span class="${k}" style="flex:${c[k]}"></span>` : '');
-      const pie = list.length ? [c.ok + c.free ? `${c.ok + c.free} al día` : '', c.soon ? `<span class="text-warning">${c.soon} por vencer</span>` : '', c.bad ? `<span class="text-danger">${c.bad} solo lectura</span>` : ''].filter(Boolean).join(' · ') : 'Sin negocios todavía';
+      const pend = acc[a.key]?.pending.length || 0;
+      const pie = list.length || pend ? [pend ? `<span class="text-info">${pend} por activar</span>` : '', c.ok + c.free ? `${c.ok + c.free} al día` : '', c.soon ? `<span class="text-warning">${c.soon} por vencer</span>` : '', c.bad ? `<span class="text-danger">${c.bad} solo lectura</span>` : ''].filter(Boolean).join(' · ') : 'Sin negocios todavía';
       return `<button type="button" class="dw-card linea" data-linea="${esc(a.key)}" aria-label="Ver los negocios de ${esc(a.name)}">
         <span class="linea-top"><span class="linea-ic"><i class="bi ${appIc(a.key)}"></i></span>
-          <span class="linea-n"><b>${esc(a.name)}</b><span>${fmtN(list.length)} ${list.length === 1 ? 'negocio' : 'negocios'}${m?.catalogo?.length ? ` · ${m.catalogo.length} módulos` : ''}</span></span><i class="bi bi-chevron-right"></i></span>
+          <span class="linea-n"><b>${esc(a.name)}</b><span>${fmtN(list.length)} ${list.length === 1 ? 'negocio' : 'negocios'}${m?.catalogo?.length ? ` · ${m.catalogo.length} módulos` : ''}${acc[a.key]?.demo ? ' · <i class="bi bi-play-circle"></i> demo' : ''}</span></span><i class="bi bi-chevron-right"></i></span>
         <span class="linea-bar">${seg('ok')}${seg('free')}${seg('soon')}${seg('bad')}</span>
         <span class="linea-pie">${pie}</span></button>`;
     }).join('') || '<div class="dw-empty" style="grid-column:1/-1">No hay apps conectadas.</div>';
@@ -242,7 +246,7 @@ Admin.tab('negocios', (A) => {
     return `<div class="dw-card bizcard ${b.id === bizSel && b._app === bizApp ? 'sel' : ''}" data-biz="${esc(b.id)}" data-bapp="${esc(b._app)}" tabindex="0" role="button" aria-label="Abrir ${esc(b.name)}">
       <div class="dw-row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;align-items:flex-start">
         <div style="min-width:0">${conApp ? `<span class="text-body-secondary" style="font-size:12px"><i class="bi ${appIc(b._app)}"></i> ${esc(an)}</span>` : ''}
-          <div><b style="font-weight:500;color:var(--hi);font-size:15px">${esc(b.etiqueta || b.name)}</b></div>
+          <div><b style="font-weight:500;color:var(--hi);font-size:15px">${esc(b.etiqueta || b.name)}</b>${acc[b._app]?.demo?.business_id === b.id ? ' <span class="badge text-bg-info fw-normal">Demo</span>' : ''}</div>
           <div class="text-body-secondary" style="font-size:13px;overflow:hidden;text-overflow:ellipsis">${owner ? esc(owner.email) : '—'}</div></div>
         <span class="st ${s.k}" style="flex:none">${s.t}</span></div>
       ${modsHtml(b)}
@@ -250,6 +254,67 @@ Admin.tab('negocios', (A) => {
         <span class="estado-fecha" style="margin:0">${b.paid_until ? `${s.k === 'bad' ? 'Venció' : 'Termina'} ${fmtDay(b.paid_until)}` : 'No se bloquea'}</span>
         ${owner ? `<div class="dw-row" style="gap:6px;flex-wrap:nowrap"><button class="btn btn-sm btn-primary" data-sso="${esc(b.id)}" title="Entrar como dueño" aria-label="Entrar como dueño de ${esc(b.name)}"><i class="bi bi-box-arrow-in-right"></i></button>${iconLink(owner, 'data-olink')}</div>` : ''}</div></div>`;
   }
+
+  // Negocio creado sin correo: espera que alguien lo active con su link (se crea en la app al reclamarlo).
+  function pendHtml(p, appKey, conApp) {
+    const an = plat.apps.find((a) => a.key === appKey)?.name || appKey;
+    return `<div class="dw-card bizcard" style="border-style:dashed">
+      <div class="dw-row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;align-items:flex-start">
+        <div style="min-width:0">${conApp ? `<span class="text-body-secondary" style="font-size:12px"><i class="bi ${appIc(appKey)}"></i> ${esc(an)}</span>` : ''}
+          <div><b style="font-weight:500;color:var(--hi);font-size:15px">${esc(p.name)}</b></div>
+          <div class="text-body-secondary" style="font-size:13px">Sin dueño todavía · creado ${fmtDate(p.created_at)}</div></div>
+        <span class="st soon" style="flex:none">Por activar</span></div>
+      <p class="text-body-secondary small" style="margin:8px 0">Comparte el link: quien lo abra pone su correo, queda como dueño y el negocio se crea en la app.</p>
+      <div class="dw-row" style="gap:6px"><button class="btn btn-sm btn-primary" type="button" data-pshare="${esc(p.share_url)}" data-pname="${esc(p.name)}"><i class="bi bi-share"></i>Compartir link</button>
+        <button class="btn btn-sm btn-outline-danger" type="button" data-pdel="${esc(p.token)}" data-papp="${esc(appKey)}" title="Borrar" aria-label="Borrar ${esc(p.name)}"><i class="bi bi-trash"></i></button></div></div>`;
+  }
+  // Demo de la línea: un negocio de muestra con un link fijo que entra sin contraseña.
+  function demoHtml(app) {
+    const d = acc[app.key]?.demo, list = allBiz.filter((b) => b._app === app.key);
+    const b = d && list.find((x) => x.id === d.business_id);
+    const opts = list.map((x) => `<option value="${esc(x.id)}" ${d?.business_id === x.id ? 'selected' : ''}>${esc(x.etiqueta || x.name)}</option>`).join('');
+    return `<div class="dw-card"><div class="dw-row" style="justify-content:space-between;align-items:flex-start">
+      <div style="min-width:0"><h3 style="margin:0"><i class="bi bi-play-circle"></i> Demo de ${esc(app.name)}</h3>
+        <p class="text-body-secondary small" style="margin:4px 0 0">${d ? `Negocio: <b>${esc(b ? b.etiqueta || b.name : d.business_id)}</b> · ${fmtN(d.visits)} ${d.visits === 1 ? 'ingreso' : 'ingresos'}${d.last_visit ? ` · último ${ago(d.last_visit)}` : ''}. El link entra como dueño del demo, sin contraseña, las veces que quieran.`
+          : 'Esta línea aún no tiene demo. Créalo y comparte un link para que cualquiera entre cuando quiera, sin contraseña.'}</p></div>
+      <div class="dw-row" style="gap:6px">${d ? `<button class="btn btn-sm btn-primary" type="button" data-pshare="${esc(d.url)}" data-pname="" data-kind="demo"><i class="bi bi-share"></i>Compartir link</button>
+        <a class="btn btn-sm btn-outline-secondary" href="${esc(d.url)}" target="_blank" rel="noopener" title="Abrir el demo"><i class="bi bi-box-arrow-up-right"></i></a>
+        <div class="dropdown"><button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Opciones del demo"><i class="bi bi-three-dots"></i></button><ul class="dropdown-menu dropdown-menu-end">
+          <li><button class="dropdown-item" type="button" data-dlink><i class="bi bi-arrow-repeat me-2"></i>Link nuevo (el anterior deja de servir)</button></li>
+          <li><button class="dropdown-item text-danger" type="button" data-dquitar><i class="bi bi-x-circle me-2"></i>Quitar demo</button></li></ul></div>`
+        : `<button class="btn btn-sm btn-primary" type="button" data-dcrear><i class="bi bi-plus-lg"></i>Crear demo</button>`}</div></div>
+      ${list.length ? `<details style="margin-top:8px"><summary class="small">${d ? 'Usar otro negocio como demo' : 'Usar un negocio que ya existe'}</summary>
+        <div class="dw-row" style="margin-top:8px;flex-wrap:nowrap"><select class="form-select form-select-sm" data-dsel>${d ? '' : '<option value="">Elige…</option>'}${opts}</select><button class="btn btn-sm btn-outline-secondary" type="button" data-dset>Usar</button></div></details>` : ''}</div>`;
+  }
+  $('#bizBody').addEventListener('click', async (e) => {
+    const sh = e.target.closest('[data-pshare]');
+    if (sh) { e.stopImmediatePropagation(); showInvite(sh.dataset.pshare, sh.dataset.pname, sh.dataset.kind || 'reclamar'); $('#inviteBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+    const del = e.target.closest('[data-pdel]'); if (!del) return;
+    e.stopImmediatePropagation();
+    if (!(await sure('¿Borrar este negocio por activar? Su link deja de servir.', 'Borrar', true))) return;
+    try { await api(`platform/${del.dataset.papp}/pending/${encodeURIComponent(del.dataset.pdel)}`, { method: 'DELETE' }); toast('Borrado'); loadBiz(); } catch (x) { toast(x.message); }
+  }, true);
+  $('#bizDemo').addEventListener('click', async (e) => {
+    const key = linea; if (!key) return;
+    const sh = e.target.closest('[data-pshare]');
+    if (sh) { showInvite(sh.dataset.pshare, '', 'demo'); $('#inviteBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+    const run = async (btn, req, msg) => { btn.disabled = true; try { const r = await req(); toast(msg); if (r?.url) showInvite(r.url, '', 'demo'); await loadBiz(); } catch (x) { toast(x.message); btn.disabled = false; } };
+    let b;
+    if ((b = e.target.closest('[data-dcrear]'))) {
+      const an = plat.apps.find((a) => a.key === key).name;
+      if (!(await sure(`¿Crear el negocio «Demo ${an}»? No se bloquea, tiene todos los módulos y queda con un link para entrar sin contraseña.`, 'Crear demo', false))) return;
+      run(b, () => api(`platform/${key}/demo/crear`, { method: 'POST' }), 'Demo creado');
+    } else if ((b = e.target.closest('[data-dlink]'))) {
+      if (!(await sure('¿Crear un link nuevo? El link anterior deja de servir.', 'Link nuevo', true))) return;
+      run(b, () => api(`platform/${key}/demo/link`, { method: 'POST' }), 'Link nuevo listo');
+    } else if ((b = e.target.closest('[data-dquitar]'))) {
+      if (!(await sure('¿Quitar el demo? Su link deja de servir; el negocio no se borra.', 'Quitar demo', true))) return;
+      run(b, () => api(`platform/${key}/demo`, { method: 'DELETE' }), 'Demo quitado');
+    } else if ((b = e.target.closest('[data-dset]'))) {
+      const id = $('[data-dsel]', $('#bizDemo')).value; if (!id) return;
+      run(b, () => api(`platform/${key}/demo`, { method: 'PUT', body: { business_id: id } }), 'Demo listo');
+    }
+  });
 
   function renderBiz(keepDetail = false) {
     const q = norm(bizQ.trim()), enLista = !!linea || !!q;
@@ -266,8 +331,11 @@ Admin.tab('negocios', (A) => {
         && (!q || norm([b.name, b.etiqueta || '', b.slug, ...b.users.map((u) => u.email + ' ' + (u.name || ''))].join(' ')).includes(q)));
       $('#bizCrumb').innerHTML = `<button class="btn btn-sm btn-outline-secondary" type="button" data-back title="Volver a las líneas" aria-label="Volver a las líneas"><i class="bi bi-arrow-left"></i></button>
         <h2 style="margin:0;font-size:18px" class="text-truncate">${app ? `<i class="bi ${appIc(app.key)}"></i> ${esc(app.name)}` : 'Resultados'} <span class="text-body-secondary fw-normal" style="font-size:13px">· ${fmtN(rows.length)}${rows.length !== inApp.length ? ` de ${fmtN(inApp.length)}` : ''}</span></h2>`;
-      $('#bizBody').innerHTML = rows.length ? rows.map((b) => cardHtml(b, !app)).join('')
-        : `<div class="dw-empty" style="grid-column:1/-1">${inApp.length ? 'Ningún negocio coincide con el filtro.' : 'Aún no hay negocios aquí. Crea el primero con «Nuevo negocio».'}</div>`;
+      const pend = (app ? acc[app.key]?.pending || [] : Object.entries(acc).flatMap(([k, v]) => v.pending.map((p) => ({ ...p, _app: k }))))
+        .filter((p) => bizFilter === 'todos' && (!q || norm(p.name).includes(q)));
+      $('#bizBody').innerHTML = pend.map((p) => pendHtml(p, app ? app.key : p._app, !app)).join('') + (rows.length ? rows.map((b) => cardHtml(b, !app)).join('')
+        : pend.length ? '' : `<div class="dw-empty" style="grid-column:1/-1">${inApp.length ? 'Ningún negocio coincide con el filtro.' : 'Aún no hay negocios aquí. Crea el primero con «Nuevo negocio».'}</div>`);
+      $('#bizDemo').innerHTML = app && !q ? demoHtml(app) : '';
     }
     if (bizSel && biz.some((b) => b.id === bizSel)) { if (!keepDetail) renderDetail(); } else if (bizSel) { bizSel = null; closeDrawer(); }
   }
@@ -308,20 +376,17 @@ Admin.tab('negocios', (A) => {
         <span class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" data-mt="${esc(m.modulo)}" ${m.activo ? 'checked' : ''} aria-label="${m.activo ? 'Quitar' : 'Activar'} ${esc(m.nombre)}"></span></label>`;
     };
     box.innerHTML = `<div class="dw-row" style="justify-content:space-between;align-items:center">
-        <span><b style="font-size:20px;color:var(--hi)">${activos.length}</b> <span class="text-body-secondary">de ${d.modulos.length} módulos activos</span></span>
+        <span><b style="font-size:20px;color:var(--hi)">${activos.length}</b> <span class="text-body-secondary">de ${d.modulos.length} activos</span></span>
         <span class="st ${sc}">${st}</span></div>
       <div class="linea-bar" style="margin:8px 0 0"><span class="ok" style="flex:${activos.length}"></span><span class="off" style="flex:${resto.length}"></span></div>
       ${d.negocio.error ? `<p class="text-danger small" style="font-size:12px;margin:6px 0 0">${esc(d.negocio.error)}</p>` : ''}
       <form class="dw-row" data-mplan style="gap:8px;margin:12px 0;flex-wrap:nowrap">
         <label class="dw-field" style="flex:1;min-width:0">Plan<select class="form-select" name="plan_id">${planes.map((p) => `<option value="${p.id}" ${p.id === d.plan_id ? 'selected' : ''}>${esc(p.nombre)} · ${fmtCOP(p.precio)}/mes${p.todos ? ' · todos' : ''}</option>`).join('')}</select></label>
         <button class="btn btn-outline-secondary btn-sm" style="align-self:flex-end">Cambiar</button></form>
-      <h3 style="margin:14px 0 6px">Activos <span class="text-body-secondary fw-normal" style="font-size:12px">· ${activos.length}</span></h3>
-      <div class="mlist">${activos.map(fila).join('') || '<p class="text-body-secondary small m-0">Ninguno.</p>'}</div>
-      <h3 style="margin:16px 0 6px">Para activar <span class="text-body-secondary fw-normal" style="font-size:12px">· ${resto.length}</span></h3>
-      <div class="mlist">${resto.map(fila).join('') || '<p class="text-body-secondary small m-0">Tiene todos los módulos.</p>'}</div>
-      ${d.excepciones.length ? `<h3 style="margin:16px 0 6px">Cambios fuera del plan</h3>${d.excepciones.map((e) => `<div class="urow"><span class="e"><span class="st ${e.modo === 'agregar' ? 'soon' : 'bad'}">${e.modo === 'agregar' ? 'Agregado' : 'Quitado'}</span>
+      <div class="mlist">${d.modulos.map(fila).join('') || '<p class="text-body-secondary small m-0">Esta app no tiene módulos.</p>'}</div>
+      ${d.excepciones.length ? `<details style="margin-top:12px"><summary class="small">Cambios fuera del plan · ${d.excepciones.length}</summary>${d.excepciones.map((e) => `<div class="urow"><span class="e"><span class="st ${e.modo === 'agregar' ? 'soon' : 'bad'}">${e.modo === 'agregar' ? 'Agregado' : 'Quitado'}</span>
         <b style="font-weight:500">${esc(d.modulos.find((m) => m.modulo === e.modulo)?.nombre || e.modulo)}</b>${e.desde || e.hasta ? ` · ${esc(e.desde || '…')} → ${esc(e.hasta || '…')}` : ''}<br><span style="font-size:12px">${esc(e.nota || '')} · ${esc(e.por || '')}</span></span>
-        <button class="btn btn-sm btn-outline-secondary" data-mundo="${e.id}" title="Volver a lo del plan"><i class="bi bi-arrow-counterclockwise"></i></button></div>`).join('')}` : ''}
+        <button class="btn btn-sm btn-outline-secondary" data-mundo="${e.id}" title="Volver a lo del plan"><i class="bi bi-arrow-counterclockwise"></i></button></div>`).join('')}</details>` : ''}
       <p class="text-body-secondary" style="font-size:12px;margin:10px 0 0">Quitar un módulo no borra sus datos: si se vuelve a activar, todo sigue ahí. Todo cambio queda en la bitácora. Para ponerle fechas usa Módulos → Negocios.</p>`;
     const reload = async (r, msg) => { toast(r?.estado === 'error' ? `Guardado, pero la app no respondió: ${r.error}` : msg); loadBiz(); };
     $('[data-mplan]', box).onsubmit = async (e) => {
@@ -413,7 +478,7 @@ Admin.tab('negocios', (A) => {
           </form>
           <details><summary>Historial de pagos</summary><div id="payHist" class="text-body-secondary" style="margin-top:8px">Cargando…</div></details>
         </div></div>`)}
-      ${pane('modulos', '<div id="bizMods" style="margin-top:14px"><h3>Módulos</h3><p class="text-body-secondary" style="margin:0">Cargando…</p></div>')}
+      ${pane('modulos', '<div id="bizMods" style="margin-top:14px"><p class="text-body-secondary" style="margin:0">Cargando…</p></div>')}
       ${pane('bitacora', '<div class="sub" id="bizLog" style="margin-top:14px"><h3>Bitácora</h3><p class="text-body-secondary" style="margin:0">Cargando…</p></div>')}`;
     wireLock(el);
     loadMods(b);
@@ -461,7 +526,13 @@ Admin.tab('negocios', (A) => {
     const { app: _a, ...body } = formData(e.target);
     try {
       const r = await api(`platform/${newApp}/businesses`, { method: 'POST', body });
-      e.target.hidden = true; toast('Negocio creado');
+      e.target.hidden = true;
+      if (r.pending) {
+        toast('Negocio listo para compartir');
+        showInvite(r.share_url, body.name, 'reclamar');
+        bizApp = newApp; linea = newApp; bizQ = ''; $('#bizSearch').value = ''; await loadBiz(); return;
+      }
+      toast('Negocio creado');
       showInvite(r.invite_url, body.owner_email, 'registro');
       bizApp = newApp; bizSel = r.id; bizTab = 'modulos'; linea = newApp; bizQ = ''; $('#bizSearch').value = ''; await loadBiz();
     } catch (x) { err.textContent = x.message; }
@@ -627,65 +698,6 @@ Admin.tab('negocios', (A) => {
   });
 
 
-  /* ---------- Precios y pruebas: resumen general (por app, por plan y por negocio) en un modal ---------- */
-  const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  async function openPricing() {
-    const d = document.createElement('dialog'); d.className = 'ask pricedlg';
-    d.innerHTML = '<form method="dialog"><h2>Precios y pruebas</h2><p class="text-body-secondary">Cargando…</p></form>';
-    document.body.appendChild(d); d.showModal();
-    d.addEventListener('cancel', (e) => { e.preventDefault(); d.close(); d.remove(); });
-    const apps = plat.apps;
-    const data = await Promise.all(apps.map(async (a) => {
-      if (!a.connected) return { a, planes: [], biz: [], today: '' };
-      const [mods, bz] = await Promise.all([api(`modulos/${a.key}`).catch(() => null), api(`platform/${a.key}/businesses`).catch(() => null)]);
-      return { a, planes: mods?.planes || [], biz: bz?.businesses || [], today: bz?.today || '' };
-    }));
-    const rows = [];
-    for (const { a, biz: list, today } of data) for (const b of list) {
-      const price = b.plan?.precio ?? plat.prices[a.key] ?? 0;
-      const k = !b.paid_until ? 'free' : (b.read_only || b.paid_until < today) ? 'bad' : daysBetween(today, b.paid_until) <= 7 ? 'soon' : 'ok';
-      rows.push({ app: a.name, negocio: b.name, plan: b.plan?.nombre || 'Precio de la app', precio: price, k, hasta: b.paid_until || '', pagos: b.total_paid || 0 });
-    }
-    const ESTADO = { ok: 'Al día', soon: 'Por vencer', bad: 'Solo lectura', free: 'Sin límite' };
-    const mrr = rows.filter((r) => r.k === 'ok' || r.k === 'soon').reduce((n, r) => n + r.precio, 0);
-    d.innerHTML = `<form method="dialog">
-      <div class="dw-row" style="justify-content:space-between"><h2 style="margin:0">Precios y pruebas</h2><button class="btn-close" type="button" data-no aria-label="Cerrar"></button></div>
-      <p class="text-body-secondary" style="margin:6px 0 0">Cada app tiene su precio base y sus días de prueba; cada negocio puede tener un plan con otro precio (se elige en su ficha). El precio se sugiere al registrar un pago y los días de prueba aplican a los negocios nuevos de esa app.</p>
-      <div class="dw-grid" style="--min:150px;margin:14px 0">${[['Apps', fmtN(apps.length)], ['Negocios', fmtN(rows.length)], ['Mensual estimado', fmtCOP(mrr)], ['Total cobrado', fmtCOP(rows.reduce((n, r) => n + r.pagos, 0))]]
-        .map(([l, v]) => `<div class="dw-card kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>
-      <h3>Por app <span class="text-body-secondary fw-normal" style="font-size:12px">· editable</span></h3>
-      <div class="table-responsive"><table class="table dw-table align-middle"><thead><tr><th>App</th><th style="width:190px">Precio mensual (COP)</th><th style="width:150px">Días de prueba</th><th>Planes</th><th class="text-end">Negocios</th></tr></thead><tbody>
-        ${data.map(({ a, planes, biz: list }) => `<tr><td data-label="App" class="dw-td-main"><b>${esc(a.name)}</b>${a.connected ? '' : ' <span class="badge text-bg-secondary fw-normal">sin conectar</span>'}</td>
-          <td data-label="Precio mensual"><input class="form-control form-control-sm" type="number" min="0" step="1000" name="price_${a.key}" value="${plat.prices[a.key] || 0}"></td>
-          <td data-label="Días de prueba"><input class="form-control form-control-sm" type="number" min="0" max="365" name="trial_${a.key}" value="${plat.trials?.[a.key] ?? plat.trial_days}"></td>
-          <td data-label="Planes">${planes.length ? planes.map((p) => `<span class="badge text-bg-secondary fw-normal" title="${p.todos ? 'Todos los módulos' : fmtN(p.modulos.length) + ' módulos'}">${esc(p.nombre)} · ${fmtCOP(p.precio)}</span>`).join(' ') : '<span class="text-body-secondary">Sin planes</span>'}</td>
-          <td data-label="Negocios" class="text-end">${fmtN(list.length)}</td></tr>`).join('')}
-      </tbody></table></div>
-      <h3>Por negocio</h3>
-      <div class="table-responsive"><table class="table dw-table align-middle"><thead><tr><th>App</th><th>Negocio</th><th>Plan</th><th class="text-end">Precio / mes</th><th>Estado</th></tr></thead><tbody>
-        ${rows.length ? rows.map((r) => `<tr><td data-label="App">${esc(r.app)}</td><td data-label="Negocio" class="dw-td-main"><b>${esc(r.negocio)}</b></td><td data-label="Plan">${esc(r.plan)}</td><td data-label="Precio / mes" class="text-end">${fmtCOP(r.precio)}</td>
-          <td data-label="Estado"><span class="st ${r.k}">${ESTADO[r.k]}</span>${r.hasta ? `<span class="estado-fecha">${r.k === 'bad' ? 'Venció' : 'Termina'} ${fmtDay(r.hasta)}</span>` : ''}</td></tr>`).join('') : '<tr><td data-label="" colspan="5" class="dw-empty">Aún no hay negocios.</td></tr>'}
-      </tbody></table></div>
-      <p class="text-danger small" data-err></p>
-      <div class="dw-row" style="justify-content:space-between;margin-top:8px"><button class="btn btn-outline-secondary" type="button" data-csv><i class="bi bi-download"></i>Descargar CSV</button>
-        <span class="dw-row"><button class="btn btn-outline-secondary" type="button" data-no>Cerrar</button><button class="btn btn-primary" data-save><i class="bi bi-check-lg"></i>Guardar precios y pruebas</button></span></div></form>`;
-    const close = () => { d.close(); d.remove(); };
-    $$('[data-no]', d).forEach((b) => (b.onclick = close));
-    $('[data-csv]', d).onclick = () => {
-      const head = ['App', 'Negocio', 'Plan', 'Precio mensual COP', 'Estado', 'Termina', 'Total cobrado COP'];
-      const csv = '\ufeff' + [head, ...rows.map((r) => [r.app, r.negocio, r.plan, r.precio, ESTADO[r.k], r.hasta, r.pagos])].map((l) => l.map(csvCell).join(',')).join('\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = `diwilo-precios-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
-    };
-    $('form', d).addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const body = {}; $$('input[name]', d).forEach((i) => { body[i.name] = i.value.trim(); });
-        const r = await api('platform/config', { method: 'POST', body });
-        plat.prices = r.prices; plat.trials = r.trials; plat.trial_days = r.trial_days;
-        toast('Precios y pruebas guardados'); close();
-      } catch (x) { $('[data-err]', d).textContent = x.message; }
-    });
-  }
   /* ---------- Conectar asistente: conexión MCP de administración (token dwa_, solo el dueño) ---------- */
   async function openMcpAdmin(nuevo) {
     const d = document.createElement('dialog'); d.className = 'ask';
@@ -715,7 +727,6 @@ Admin.tab('negocios', (A) => {
   }
   $('#mcpAdmBtn').addEventListener('click', () => openMcpAdmin().catch((x) => toast(x.message)));
 
-  $('#priceBtn').addEventListener('click', () => { if (plat) openPricing().catch((x) => toast(x.message)); });
 
   const show = async () => {
     try { if (!plat) await loadPlatform(); } catch (e) { $('#bizErr').textContent = e.message; return; }

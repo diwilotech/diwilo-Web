@@ -68,13 +68,12 @@ try {
         ok(r.visible && r.activo, `${tag}/${id}: sección o menú sin marcar`);
         ok(r.desborde <= 0, `${tag}/${id}: desborde horizontal de ${r.desborde}px`);
       }
-      // Negocios: Precios y pruebas en un modal
+      // Negocios (ya sin el modal de precios y pruebas)
       await p.evaluate(() => document.querySelector('.dw-nav a[data-mod="negocios"]').click()); await wait(500);
-      await p.evaluate(() => document.querySelector('#priceBtn').click()); await wait(900);
-      ok(await p.evaluate(() => !!document.querySelector('dialog.pricedlg[open] input[name^="price_"]') && !!document.querySelector('dialog.pricedlg [data-csv]')), `${tag}: el modal de precios y pruebas no abrió`);
-      await p.evaluate(() => document.querySelector('dialog.pricedlg [data-no]').click());
+      ok(await p.evaluate(() => !document.querySelector('#priceBtn')), `${tag}: sigue el botón de precios y pruebas`);
       ok(await p.evaluate(() => document.querySelectorAll('#bizLineas [data-linea]').length === 5), `${tag}: Negocios sin el resumen por líneas`);
       await p.evaluate(() => document.querySelector('#bizLineas [data-linea]').click()); await wait(300);
+      ok(await p.evaluate(() => /Demo de/.test(document.querySelector('#bizDemo')?.textContent || '')), `${tag}: la línea no muestra su demo`);
       ok(await p.evaluate(() => !!document.querySelector('#bizBody .estado-fecha')), `${tag}: Estado sin la fecha debajo`);
       ok(await p.evaluate(() => !!document.querySelector('#bizBody .mchip.on') && !!document.querySelector('#bizBody .mchip:not(.on)')), `${tag}: la tarjeta no muestra módulos activos e inactivos`);
       await p.evaluate(() => document.querySelector('#bizBody [data-biz]').click()); await wait(700);
