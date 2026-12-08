@@ -148,7 +148,7 @@ async function route(req, env, path, url, adminEmail) {
       callApp(env, app, 'GET', archived ? '/businesses?archived=1' : '/businesses'),
       db.prepare(`SELECT business_id, MAX(ts) last_ts, SUM(amount) total FROM sub_payments WHERE app = ? GROUP BY business_id`).bind(app).all(),
       businessPlans(env, app),
-      archived ? {} : listAcceso(env, app).catch(() => ({})),
+      archived ? {} : listAcceso(env, app, adminEmail).catch(() => ({})),
     ]);
     const byId = Object.fromEntries(pays.results.map((p) => [p.business_id, p]));
     const monthStart = new Date(today().slice(0, 8) + '01T05:00:00Z').getTime();

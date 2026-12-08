@@ -553,3 +553,8 @@ body[data-tab="finanzas"] .dw-main,body[data-tab="nomina"] .dw-main,body[data-ta
 .mrow.on{border-color:color-mix(in srgb,var(--good) 40%,var(--bs-border-color))}
 .mrow-t{display:grid;gap:3px;min-width:0}.mrow-t b{font-weight:500;color:var(--hi)}
 .mrow .form-check-input{width:2.6em;height:1.4em;cursor:pointer}
+/* Ficha del negocio en pantalla grande: como la barra izquierda (debajo de la barra superior) y el centro se achica */
+@media (min-width:992px){
+  .bizdrawer{--bs-offcanvas-width:460px;top:var(--dw-top-h)!important;z-index:1020;border-left:1px solid var(--dw-borde)!important;box-shadow:none}
+  body.dw-ficha .dw-main{margin-right:460px;transition:margin-right .2s}
+}

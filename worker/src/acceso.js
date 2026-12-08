@@ -60,15 +60,15 @@ export async function createPending(env, app, b, adminEmail) {
   return { pending: true, token, name, share_url: shareUrl(token) };
 }
 
-export async function listAcceso(env, app) {
-  await ensureAcceso(env);
+export async function listAcceso(env, app, adminEmail) {
+  await ensureDemo(env, app, adminEmail);
   const [p, d] = await Promise.all([
     env.DB.prepare('SELECT token, name, slug, created_at, created_by FROM biz_pending WHERE app = ? AND claimed_at IS NULL ORDER BY created_at DESC').bind(app).all(),
     env.DB.prepare('SELECT business_id, token, visits, last_visit FROM biz_demos WHERE app = ?').bind(app).first(),
   ]);
   return {
     pending: p.results.map((r) => ({ ...r, share_url: shareUrl(r.token) })),
-    demo: d ? { business_id: d.business_id, url: demoUrl(d.token), visits: d.visits, last_visit: d.last_visit } : null,
+    demo: d?.business_id ? { business_id: d.business_id, url: demoUrl(d.token), visits: d.visits, last_visit: d.last_visit } : null,
   };
 }
 
@@ -102,20 +102,51 @@ export async function accesoRoute(req, env, app, resource, id, adminEmail) {
     if (!r.meta.changes) throw new AppError(404, 'Esta línea aún no tiene demo');
     return (await listAcceso(env, app)).demo;
   }
-  // Crear el demo: dueño con un correo de Diwilo (correo+demo-<app>), sin bloqueo y con el plan que tiene todos los módulos.
   if (id === 'crear' && M === 'POST') {
-    const [user, dom] = String(adminEmail || 'demo@diwilo.com').split('@');
-    const owner = `${user.split('+')[0]}+demo-${app}@${dom}`;
-    const name = `Demo ${APPS[app].name}`;
-    const slug = APPS[app].slug ? `demo-${app}` : undefined;
-    const r = await callApp(env, app, 'POST', '/businesses', { name, slug, owner_email: owner, owner_name: 'Demo', paid_until: null });
-    const plan = await env.DB.prepare('SELECT id FROM mod_plans WHERE app = ? ORDER BY todos DESC, por_defecto DESC, id LIMIT 1').bind(app).first().catch(() => null);
-    if (r.id) await onBusinessCreated(env, app, r.id, name, plan?.id, adminEmail);
-    const demo = await setDemo(r.id);
-    const base = appBase(env, app);
-    return { ...demo, invite_url: r.invite_path && base ? base + r.invite_path : null };
+    const r = await createDemo(env, app, adminEmail);
+    return { ...(await setDemo(r.business_id)), invite_url: r.invite_url };
   }
   return null;
+}
+
+// Crear el demo: dueño con un correo de Diwilo (correo+demo-<app>), sin bloqueo y con el plan que tiene todos los módulos (sin datos).
+async function createDemo(env, app, adminEmail) {
+  const [user, dom] = String(adminEmail || 'demo@diwilo.com').split('@');
+  const owner = `${user.split('+')[0]}+demo-${app}@${dom}`;
+  const name = `Demo ${APPS[app].name}`;
+  const slug = APPS[app].slug ? `demo-${app}` : undefined;
+  const r = await callApp(env, app, 'POST', '/businesses', { name, slug, owner_email: owner, owner_name: 'Demo', paid_until: null });
+  if (!r.id) throw new AppError(502, 'La app no devolvió el negocio del demo');
+  const plan = await env.DB.prepare('SELECT id FROM mod_plans WHERE app = ? ORDER BY todos DESC, por_defecto DESC, id LIMIT 1').bind(app).first().catch(() => null);
+  await onBusinessCreated(env, app, r.id, name, plan?.id, adminEmail);
+  const base = appBase(env, app);
+  return { business_id: r.id, invite_url: r.invite_path && base ? base + r.invite_path : null };
+}
+
+/**
+ * Toda línea tiene su demo: si una línea conectada aún no lo tiene (línea nueva), se crea solo.
+ * Lo llaman la lista de negocios de la línea y el cron diario. Una fila con business_id '' es el
+ * candado mientras se crea (si quedó colgada más de 10 min, se vuelve a intentar).
+ */
+export async function ensureDemo(env, app, adminEmail) {
+  await ensureAcceso(env);
+  if (!APPS[app] || !(env[APPS[app].binding] || env[APPS[app].url])) return null;
+  const t = Date.now();
+  await env.DB.prepare("DELETE FROM biz_demos WHERE app = ? AND business_id = '' AND updated_at < ?").bind(app, t - 600000).run();
+  const lock = await env.DB.prepare("INSERT OR IGNORE INTO biz_demos (app, business_id, token, updated_at) VALUES (?, '', ?, ?)").bind(app, newToken(), t).run();
+  if (!lock.meta.changes) return null; // ya tiene demo (o se está creando)
+  try {
+    const r = await createDemo(env, app, adminEmail);
+    await env.DB.prepare('UPDATE biz_demos SET business_id = ?, updated_at = ? WHERE app = ?').bind(r.business_id, Date.now(), app).run();
+    return r;
+  } catch (e) {
+    console.error('demo automático', app, e.message);
+    await env.DB.prepare("DELETE FROM biz_demos WHERE app = ? AND business_id = ''").bind(app).run();
+    return null;
+  }
+}
+export async function ensureDemos(env) {
+  for (const app of Object.keys(APPS)) await ensureDemo(env, app).catch(() => {});
 }
 
 /* ---------- páginas públicas ---------- */
@@ -169,7 +200,7 @@ export async function unirsePublic(req, env, token) {
 export async function demoPublic(env, token) {
   await ensureAcceso(env);
   const d = await env.DB.prepare('SELECT * FROM biz_demos WHERE token = ?').bind(token).first();
-  if (!d || !APPS[d.app]) return page('Demo no disponible', '<h1>Este demo no está disponible</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
+  if (!d || !d.business_id || !APPS[d.app]) return page('Demo no disponible', '<h1>Este demo no está disponible</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
   const base = appBase(env, d.app);
   try {
     const r = await callApp(env, d.app, 'POST', `/businesses/${encodeURIComponent(d.business_id)}/sso`);

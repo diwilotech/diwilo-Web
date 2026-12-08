@@ -51,6 +51,10 @@ export async function ensureModulos(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS mod_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, app TEXT NOT NULL, business_id TEXT, por TEXT, accion TEXT NOT NULL, detalle TEXT)`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_mod_log ON mod_log (app, ts)'),
   ]);
+  // Cobro extra por módulos activados fuera del plan: suma al precio mensual del negocio desde una fecha.
+  const cols = (await env.DB.prepare('PRAGMA table_info(mod_business)').all()).results.map((c) => c.name);
+  for (const [c, t] of [['extra_precio', 'INTEGER NOT NULL DEFAULT 0'], ['extra_desde', 'TEXT'], ['extra_nota', 'TEXT']])
+    if (!cols.includes(c)) await env.DB.prepare(`ALTER TABLE mod_business ADD COLUMN ${c} ${t}`).run();
   ready = true;
 }
 
@@ -213,8 +217,12 @@ export async function onBusinessCreated(env, app, businessId, name, planId, por)
 export async function businessPlans(env, app) {
   try {
     await ensureModulos(env);
-    const rows = await all(env, 'SELECT b.business_id, b.estado, p.id plan_id, p.nombre, p.precio FROM mod_business b LEFT JOIN mod_plans p ON p.id = b.plan_id WHERE b.app = ?', app);
-    return Object.fromEntries(rows.map((r) => [r.business_id, r.plan_id ? { id: r.plan_id, nombre: r.nombre, precio: r.precio, estado: r.estado } : { estado: r.estado }]));
+    const rows = await all(env, 'SELECT b.business_id, b.estado, b.extra_precio, b.extra_desde, p.id plan_id, p.nombre, p.precio FROM mod_business b LEFT JOIN mod_plans p ON p.id = b.plan_id WHERE b.app = ?', app);
+    // precio = plan + cobro extra (si ya empezó); base y extra van aparte para mostrarlos.
+    return Object.fromEntries(rows.map((r) => {
+      const extra = r.extra_precio > 0 && !(r.extra_desde && r.extra_desde > today()) ? r.extra_precio : 0;
+      return [r.business_id, r.plan_id ? { id: r.plan_id, nombre: r.nombre, precio: (r.precio || 0) + extra, base: r.precio, extra, extra_desde: r.extra_desde, estado: r.estado } : { estado: r.estado }];
+    }));
   } catch { return {}; }
 }
 export async function plansFor(env, app) {
@@ -242,6 +250,7 @@ async function businessDetail(env, app, id) {
   return {
     negocio: { id, nombre: biz.business_name, estado: biz.estado, error: biz.error, synced_at: biz.synced_at, version: biz.version, version_app: enApp?.version || null },
     plan_id: ef.planId, plan: ef.plan ? { id: ef.plan.id, nombre: ef.plan.nombre, precio: ef.plan.precio } : null,
+    extra: { precio: biz.extra_precio || 0, desde: biz.extra_desde || null, nota: biz.extra_nota || '' },
     modulos: ef.cat.filter((m) => m.en_app).map((m) => {
       const r = ef.rows.find((x) => x.modulo === m.modulo);
       return { modulo: m.modulo, nombre: m.nombre, icono: m.icono, tipo: m.tipo, activo: !!r, origen: r ? r.origen : ef.quitados.includes(m.modulo) ? 'quitado' : 'fuera', desde: r?.desde || null, hasta: r?.hasta || null,
@@ -346,6 +355,13 @@ async function route(req, env, path, url, por) {
     if (!c && M === 'GET') return json(await businessDetail(env, app, b));
     const biz = await one(env, 'SELECT * FROM mod_business WHERE app = ? AND business_id = ?', app, b);
     if (!biz) throw new AppError(404, 'Ese negocio aún no está en módulos: pulsa «Sincronizar»');
+    // Cobro extra por los módulos activados: { extra_precio, extra_desde, extra_nota } (0 = sin cobro extra)
+    if (!c && M === 'PUT' && body.extra_precio !== undefined) {
+      const v = Math.max(0, parseInt(body.extra_precio, 10) || 0), desde = DATE.test(body.extra_desde || '') ? body.extra_desde : today(), nota = clip(body.extra_nota, 300) || null;
+      await env.DB.prepare('UPDATE mod_business SET extra_precio = ?, extra_desde = ?, extra_nota = ?, updated_at = ? WHERE app = ? AND business_id = ?').bind(v, v ? desde : null, v ? nota : null, now(), app, b).run();
+      await log(env, app, por, v ? `Cobro extra a «${biz.business_name}»: $${v.toLocaleString('es-CO')}/mes desde ${desde}` : `Quitó el cobro extra a «${biz.business_name}»`, { business_id: b, detalle: { nota } });
+      return json({ ok: true, estado: biz.estado });
+    }
     if (!c && M === 'PUT') {
       const plan = await one(env, 'SELECT * FROM mod_plans WHERE id = ? AND app = ?', Number(body.plan_id), app);
       if (!plan) throw new AppError(400, 'Plan no válido');
