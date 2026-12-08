@@ -47,5 +47,8 @@ export default {
     // Gastos recurrentes y automatizaciones de Marketing y Finanzas: los corre Diwilo Modulos (su propio cron).
     // Agentes de Diwilo del módulo IA (blog, videos…): diarios todos los días, semanales los lunes. Sus herramientas propias viven aquí.
     ctx.waitUntil(runAgentesDiwilo(env, callAI));
+    // El plan gratis de Cloudflare permite 5 cron por cuenta: este es el único diario y despierta la tarea diaria de cada app y de Diwilo Modulos
+    // (Citas conserva el suyo cada 15 min por los recordatorios).
+    for (const k of ['MODULOS', 'ACADEMIA', 'NUTRICION', 'RESIDENTES']) if (typeof env[k]?.diaria === 'function') ctx.waitUntil(Promise.resolve(env[k].diaria()).catch((e) => console.error(`diaria ${k}`, e.message)));
   },
 };
