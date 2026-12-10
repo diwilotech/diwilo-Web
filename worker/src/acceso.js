@@ -148,21 +148,30 @@ export async function accesoNegocio(req, env, app, id, sub, adminEmail) {
 
 /* ---------- páginas públicas ---------- */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const page = (title, body, status = 200) => new Response(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${esc(title)} · Diwilo</title><style>
+// Las invitaciones de CD Rotary (rotary.diwilo.com) se ven como su ingreso: rueda arriba y «Rotary | diwilo» abajo
+const ROTARY_CSS = `<style>:root{color-scheme:light;--p:#7a2e5c}body{background:linear-gradient(135deg,#d9cff5,#f6e6ee 45%,#f7e3c4);color:#14121f}
+main{background:#fff;text-align:center;box-shadow:0 18px 46px rgba(40,20,90,.18)}p{color:#4b5563}label{text-align:left}input{border-color:#d1d5db;color:#14121f}
+.rueda{width:64px;height:64px}.app{font-weight:700;margin:4px 0 16px}.colab{display:block;margin:22px 0 8px;font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6b7280}
+.logos{display:inline-flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;border:1px solid #e5e7eb;background:#fff}
+.logos span{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:18px;color:#17458F}.logos img{width:24px;height:24px}.logos i{width:1px;height:24px;background:#cbd5e1}
+.logos .dw{color:#1e1b3a;font-weight:600}.logos svg{width:21px;height:21px}</style>`;
+const ROTARY_ARRIBA = '<img class="rueda" src="/assets/img/rotary-rueda.svg" alt="Rueda de Rotary"><div class="app">CD Rotary</div>';
+const ROTARY_ABAJO = `<span class="colab">Colaborador de clubes Rotary</span><div class="logos"><span>Rotary<img src="/assets/img/rotary-rueda-oro.svg" alt=""></span><i></i><span class="dw"><svg viewBox="18 14 168 172" aria-hidden="true"><defs><linearGradient id="dwl2" gradientUnits="userSpaceOnUse" x1="30" y1="20" x2="170" y2="180"><stop offset="0" stop-color="#C084FC"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><g fill="none" stroke="url(#dwl2)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><path d="M48 72V146Q48 170 72 170H84"/><path d="M156.6 135A70 70 0 0 0 96 30H86"/><path d="M84 134V124Q84 108 100 108H124"/></g><g fill="url(#dwl2)"><circle cx="48" cy="34" r="13"/><circle cx="112" cy="72" r="13"/><circle cx="125.6" cy="163.4" r="13"/></g></svg>diwilo</span></div>`;
+const page = (title, body, status = 200, app = '') => new Response(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>${esc(title)} · ${app === 'rotaract' ? 'CD Rotary' : 'Diwilo'}</title><style>
 :root{color-scheme:light dark;--p:#6d28d9}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f2fa;color:#1d1b26}
 main{width:min(420px,92vw);background:#fff;border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(40,20,90,.12)}h1{font-size:22px;margin:0 0 6px}p{margin:0 0 16px;color:#5b5870}
 label{display:block;font-size:14px;margin:0 0 12px}input{display:block;width:100%;margin-top:4px;padding:11px 12px;border:1px solid #d6d2e4;border-radius:10px;font:inherit;background:transparent;color:inherit}
 button,.btn{display:block;width:100%;padding:12px;border:0;border-radius:10px;background:var(--p);color:#fff;font:600 16px system-ui;cursor:pointer;text-align:center;text-decoration:none}
 .err{color:#b42318;font-size:14px}.marca{font-weight:700;color:var(--p);margin-bottom:14px;letter-spacing:.3px}
 @media (prefers-color-scheme:dark){body{background:#12111a;color:#eceaf4}main{background:#1d1b28;box-shadow:none}p{color:#a9a5bd}input{border-color:#3a3650}}
-</style></head><body><main><div class="marca">Diwilo</div>${body}</main></body></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
+</style>${app === 'rotaract' ? ROTARY_CSS : ''}</head><body><main>${app === 'rotaract' ? ROTARY_ARRIBA : '<div class="marca">Diwilo</div>'}${body}${app === 'rotaract' ? ROTARY_ABAJO : ''}</main></body></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
 
 const claimForm = (p, err = '', v = {}) => page(`Tu negocio en ${APPS[p.app].name}`, `<h1>${esc(p.name)}</h1>
-  <p>Te invitaron a ${esc(APPS[p.app].name)} de Diwilo como dueño de este negocio. Escribe tus datos y luego crearás tu contraseña.</p>
+  <p>${p.app === 'rotaract' ? 'Te invitaron a dirigir este club en CD Rotary. Escribe tus datos y luego crearás tu contraseña.' : `Te invitaron a ${esc(APPS[p.app].name)} de Diwilo como dueño de este negocio. Escribe tus datos y luego crearás tu contraseña.`}</p>
   <form method="post"><label>Tu nombre<input name="name" maxlength="100" required autocomplete="name" value="${esc(v.name || '')}"></label>
   <label>Tu correo<input name="email" type="email" maxlength="254" required autocomplete="email" value="${esc(v.email || '')}"></label>
-  ${err ? `<p class="err">${esc(err)}</p>` : ''}<button>Continuar</button></form>`, err ? 400 : 200);
+  ${err ? `<p class="err">${esc(err)}</p>` : ''}<button>Continuar</button></form>`, err ? 400 : 200, p.app);
 
 export async function unirsePublic(req, env, token) {
   await ensureAcceso(env);
@@ -170,7 +179,7 @@ export async function unirsePublic(req, env, token) {
   if (!p) return registroPublic(req, env, token);
   if (!APPS[p.app]) return page('Link no válido', '<h1>Este link no es válido</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
   const base = appBase(env, p.app);
-  if (p.claimed_at) return page('Negocio ya activado', `<h1>${esc(p.name)} ya tiene dueño</h1><p>Este link ya se usó. Entra con tu correo y contraseña.</p>${base ? `<a class="btn" href="${esc(base)}/">Ir a ${esc(APPS[p.app].name)}</a>` : ''}`, 410);
+  if (p.claimed_at) return page('Negocio ya activado', `<h1>${esc(p.name)} ya tiene dueño</h1><p>Este link ya se usó. Entra con tu correo y contraseña.</p>${base ? `<a class="btn" href="${esc(base)}/">Ir a ${esc(APPS[p.app].name)}</a>` : ''}`, 410, p.app);
   if (req.method !== 'POST') return claimForm(p);
 
   const f = await req.formData().catch(() => null);
@@ -203,7 +212,7 @@ async function registroPublic(req, env, token) {
   let biz;
   try { biz = await callApp(env, l.app, 'GET', `/businesses/${encodeURIComponent(l.business_id)}`); } catch { return malo(); }
   const p = { app: l.app, name: biz.name }, base = appBase(env, l.app);
-  if (l.reg_used_at) return page('Link ya usado', `<h1>${esc(biz.name)} ya tiene dueño</h1><p>Este link ya se usó. Entra con tu correo y contraseña.</p>${base ? `<a class="btn" href="${esc(base)}/">Ir a ${esc(APPS[l.app].name)}</a>` : ''}`, 410);
+  if (l.reg_used_at) return page('Link ya usado', `<h1>${esc(biz.name)} ya tiene dueño</h1><p>Este link ya se usó. Entra con tu correo y contraseña.</p>${base ? `<a class="btn" href="${esc(base)}/">Ir a ${esc(APPS[l.app].name)}</a>` : ''}`, 410, l.app);
   if (req.method !== 'POST') return claimForm(p);
   const f = await req.formData().catch(() => null);
   const name = String(f?.get('name') || '').trim().slice(0, 100);
