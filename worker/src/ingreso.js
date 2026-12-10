@@ -9,6 +9,7 @@
 //   un solo uso para esa persona. Luego lleva el navegador a <app>/api/auth/externo?t=<pase> y la app abre la sesión.
 //   No hay claves compartidas con las apps: solo este Worker puede llamar a Platform.
 import { APPS, callApp, AppError } from './platform.js';
+import { unirsePublic } from './acceso.js';
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -77,7 +78,7 @@ ${volver ? `<p><a href="${esc(volver)}" style="display:inline-block;padding:10px
 }
 const urlApp = (env, app) => { const u = env[APPS[app]?.url]; return /^https:\/\/[a-z0-9.-]+$/i.test(u || '') ? u : null; };
 
-// GET /ingreso/<proveedor>?app=<clave>[&asociar=<pase de la app> | &registro=<token del enlace de registro>]
+// GET /ingreso/<proveedor>?app=<clave>[&asociar=<pase de la app> | &registro=<token del enlace de registro> | &unirse=<token de la invitación>&acepto=1]
 export async function ingresoInicio(req, env, url, proveedor) {
   await tablas(env);
   const app = String(url.searchParams.get('app') || ''), asociar = String(url.searchParams.get('asociar') || ''), registro = String(url.searchParams.get('registro') || '');
@@ -88,10 +89,13 @@ export async function ingresoInicio(req, env, url, proveedor) {
   const cred = await env.MODULOS?.credencialesUso?.(proveedor).catch(() => null);
   if (!cred) return pagina('Google aún no está configurado', 'Diwilo todavía no configuró el ingreso con Google. Entra con tu correo y contraseña.', vuelta);
   if (asociar && !/^[a-f0-9]{40,64}$/.test(asociar)) return pagina('Enlace no válido', 'Vuelve a la app y toca otra vez «Asociar Google».', vuelta);
+  // Aceptar la invitación a dirigir un club con Google (solo CD Rotary): primero marca la autorización de datos
+  const unirse = String(url.searchParams.get('unirse') || '');
+  if (unirse && (app !== 'rotaract' || !/^[\w-]{10,64}$/.test(unirse) || url.searchParams.get('acepto') !== '1')) return pagina('Falta un paso', 'Vuelve a la invitación y marca la autorización de datos antes de continuar con Google.', null);
   if (registro && !/^[0-9a-f-]{36}$/.test(registro)) return pagina('Enlace no válido', 'Vuelve al enlace de registro de tu club.', vuelta);
   const estado = `in_${hex(20)}`;
   await env.DB.prepare('DELETE FROM ingreso_estados WHERE expira < ?').bind(Date.now()).run();
-  await env.DB.prepare('INSERT INTO ingreso_estados (estado, app, proveedor, asociar, expira) VALUES (?, ?, ?, ?, ?)').bind(estado, app, proveedor, registro ? `reg:${registro}` : asociar || null, Date.now() + 10 * 60000).run();   // registro va con prefijo «reg:»
+  await env.DB.prepare('INSERT INTO ingreso_estados (estado, app, proveedor, asociar, expira) VALUES (?, ?, ?, ?, ?)').bind(estado, app, proveedor, unirse ? `uni:${unirse}` : registro ? `reg:${registro}` : asociar || null, Date.now() + 10 * 60000).run();   // registro va con prefijo «reg:»
   const p = new URLSearchParams({ client_id: cred.client_id, redirect_uri: redirectGoogle(env, url), response_type: 'code', scope: 'openid email profile', state: estado, prompt: 'select_account' });
   return Response.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${p}`, 302);
 }
@@ -104,7 +108,8 @@ export async function ingresoGoogleVuelta(req, env, url) {
   if (e) await env.DB.prepare('DELETE FROM ingreso_estados WHERE estado = ?').bind(estado).run();
   if (!e || e.expira < Date.now() || !APPS[e.app]) return pagina('El enlace venció', 'Vuelve a la app y toca otra vez «Continuar con Google».', null);
   const vuelta = urlApp(env, e.app);
-  if (url.searchParams.get('error')) return Response.redirect(`${vuelta}/#ingreso=google_error`, 302);
+  const unirse = e.asociar?.startsWith('uni:') ? e.asociar.slice(4) : null;
+  if (url.searchParams.get('error')) return Response.redirect(unirse ? `${sitio(env, url)}/unirse/${unirse}` : `${vuelta}/#ingreso=google_error`, 302);
   const cred = await env.MODULOS?.credencialesUso?.('google').catch(() => null);
   if (!cred) return pagina('Google aún no está configurado', 'Entra con tu correo y contraseña.', vuelta);
   const t = await fetch('https://oauth2.googleapis.com/token', {
@@ -116,17 +121,29 @@ export async function ingresoGoogleVuelta(req, env, url) {
   try { id = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(t.id_token || '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))); } catch { id = null; }
   if (!id || !['accounts.google.com', 'https://accounts.google.com'].includes(id.iss) || id.aud !== cred.client_id || id.exp * 1000 < Date.now() || !id.sub)
     return pagina('No se pudo entrar con Google', 'Google no confirmó tu cuenta. Intenta de nuevo.', vuelta);
+  // Invitación: primero queda como dueño (igual que con el formulario) y luego se le abre la sesión
+  let alterno = null;
+  if (unirse) {
+    if (!(id.email_verified === true || id.email_verified === 'true') || !id.email) return pagina('No se pudo entrar con Google', 'Google no confirmó tu correo. Vuelve a la invitación y escribe tus datos.', `${sitio(env, url)}/unirse/${unirse}`);
+    const datos = new FormData();
+    datos.set('name', String(id.name || id.email.split('@')[0]).slice(0, 100)); datos.set('email', String(id.email));
+    const a = await unirsePublic(new Request(`${sitio(env, url)}/unirse/${unirse}`, { method: 'POST', body: datos }), env, unirse);
+    if (a.status !== 303) return a;   // la invitación ya se usó o no sirve: su misma página lo dice
+    alterno = a.headers.get('location');
+  }
   try {
     const r = await callApp(env, e.app, 'POST', '/ingreso-externo', {
+      consent: !!unirse,
       proveedor: 'google', sub: String(id.sub), email: String(id.email || '').toLowerCase(), email_verificado: id.email_verified === true || id.email_verified === 'true',
       nombre: String(id.name || '').slice(0, 120), nombre_dado: String(id.given_name || '').slice(0, 80), apellido: String(id.family_name || '').slice(0, 80),
       foto: /^https:\/\/[\w.-]+\.googleusercontent\.com\//.test(String(id.picture || '')) ? String(id.picture) : null,
-      asociar: e.asociar && !e.asociar.startsWith('reg:') ? e.asociar : null, registro: e.asociar?.startsWith('reg:') ? e.asociar.slice(4) : null,
+      asociar: e.asociar && !unirse && !e.asociar.startsWith('reg:') ? e.asociar : null, registro: e.asociar?.startsWith('reg:') ? e.asociar.slice(4) : null,
     });
     if (r?.path && /^\/[\w\-./#=?&%]*$/.test(r.path)) return Response.redirect(`${vuelta}${r.path}`, 302);   // registro con Google: vuelve al formulario lleno
     if (!r?.token) throw new AppError(400, 'La app no entregó el pase de ingreso');
     return Response.redirect(`${vuelta}/api/auth/externo?t=${encodeURIComponent(r.token)}`, 302);
   } catch (x) {
+    if (alterno) return Response.redirect(alterno, 302);   // ya quedó como dueño: sigue por el camino normal
     return pagina('No pudiste entrar', x.message || 'La app no reconoció tu cuenta de Google.', vuelta);
   }
 }

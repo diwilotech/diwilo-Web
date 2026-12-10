@@ -151,6 +151,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // Las invitaciones de CD Rotary (rotary.diwilo.com) se ven como su ingreso: rueda arriba y «Rotary | diwilo» abajo
 const ROTARY_CSS = `<style>:root{color-scheme:light;--p:#7a2e5c}body{background:linear-gradient(135deg,#d9cff5,#f6e6ee 45%,#f7e3c4);color:#14121f}
 main{background:#fff;text-align:center;box-shadow:0 18px 46px rgba(40,20,90,.18)}p{color:#4b5563}label{text-align:left}input{border-color:#d1d5db;color:#14121f}
+.acepto{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:#4b5563}.acepto input{width:auto;margin:3px 0 0;flex:none}
+button.g{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f2937;border:1px solid #d1d5db}.o{margin:16px 0;font-size:13px;color:#6b7280}
 .rueda{width:64px;height:64px}.app{font-weight:700;margin:4px 0 16px}.colab{display:block;margin:22px 0 8px;font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6b7280}
 .logos{display:inline-flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;border:1px solid #e5e7eb;background:#fff}
 .logos span{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:18px;color:#17458F}.logos img{width:24px;height:24px}.logos i{width:1px;height:24px;background:#cbd5e1}
@@ -167,9 +169,14 @@ button,.btn{display:block;width:100%;padding:12px;border:0;border-radius:10px;ba
 @media (prefers-color-scheme:dark){body{background:#12111a;color:#eceaf4}main{background:#1d1b28;box-shadow:none}p{color:#a9a5bd}input{border-color:#3a3650}}
 </style>${app === 'rotaract' ? ROTARY_CSS : ''}</head><body><main>${app === 'rotaract' ? ROTARY_ARRIBA : '<div class="marca">Diwilo</div>'}${body}${app === 'rotaract' ? ROTARY_ABAJO : ''}</main></body></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
 
+// Invitación de CD Rotary: entrar de una vez con Google (ver ingreso.js, «unirse»). Antes se aceptan los datos.
+const conGoogle = (p) => p.app !== 'rotaract' ? '' : `<form method="get" action="/ingreso/google" class="google"><input type="hidden" name="app" value="rotaract"><input type="hidden" name="unirse" value="${esc(p.token)}">
+  <label class="acepto"><input type="checkbox" name="acepto" value="1" required><span>Autorizo el tratamiento de mis datos según la <a href="https://rotary.diwilo.com/privacidad" target="_blank" rel="noopener">Política de datos</a> y confirmo que soy mayor de 18 años (o tengo permiso de mi acudiente).</span></label>
+  <button class="g"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</button></form>
+  <p class="o">— o escribe tus datos —</p>`;
 const claimForm = (p, err = '', v = {}) => page(`Tu negocio en ${APPS[p.app].name}`, `<h1>${esc(p.name)}</h1>
-  <p>${p.app === 'rotaract' ? 'Te invitaron a dirigir este club en CD Rotary. Escribe tus datos y luego crearás tu contraseña.' : `Te invitaron a ${esc(APPS[p.app].name)} de Diwilo como dueño de este negocio. Escribe tus datos y luego crearás tu contraseña.`}</p>
-  <form method="post"><label>Tu nombre<input name="name" maxlength="100" required autocomplete="name" value="${esc(v.name || '')}"></label>
+  <p>${p.app === 'rotaract' ? 'Te invitaron a dirigir este club en CD Rotary.' : `Te invitaron a ${esc(APPS[p.app].name)} de Diwilo como dueño de este negocio. Escribe tus datos y luego crearás tu contraseña.`}</p>
+  ${conGoogle(p)}<form method="post"><label>Tu nombre<input name="name" maxlength="100" required autocomplete="name" value="${esc(v.name || '')}"></label>
   <label>Tu correo<input name="email" type="email" maxlength="254" required autocomplete="email" value="${esc(v.email || '')}"></label>
   ${err ? `<p class="err">${esc(err)}</p>` : ''}<button>Continuar</button></form>`, err ? 400 : 200, p.app);
 
@@ -179,6 +186,7 @@ export async function unirsePublic(req, env, token) {
   if (!p) return registroPublic(req, env, token);
   if (!APPS[p.app]) return page('Link no válido', '<h1>Este link no es válido</h1><p>Pide a Diwilo un link nuevo.</p>', 404);
   const base = appBase(env, p.app);
+  p.token = token;
   if (p.claimed_at) return page('Negocio ya activado', `<h1>${esc(p.name)} ya tiene dueño</h1><p>Este link ya se usó. Entra con tu correo y contraseña.</p>${base ? `<a class="btn" href="${esc(base)}/">Ir a ${esc(APPS[p.app].name)}</a>` : ''}`, 410, p.app);
   if (req.method !== 'POST') return claimForm(p);
 
@@ -192,7 +200,7 @@ export async function unirsePublic(req, env, token) {
   let r;
   try {
     const trial = p.trial_days ?? Number((await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(`platform_trial_${p.app}`).first())?.value ?? 15);
-    r = await callApp(env, p.app, 'POST', '/businesses', { name: p.name, slug: p.slug || undefined, owner_email: email, owner_name: name, paid_until: addDays(today(), trial) });
+    r = await callApp(env, p.app, 'POST', '/businesses', { name: p.name, slug: p.slug || undefined, owner_email: email, owner_name: name, paid_until: addDays(today(), trial), publico: true });
   } catch (e) {
     await env.DB.prepare('UPDATE biz_pending SET claimed_at = NULL, claimed_email = NULL WHERE token = ?').bind(token).run();
     return claimForm(p, e.status === 400 || e.status === 409 ? e.message : 'No pudimos activar el negocio en este momento. Intenta de nuevo en un rato.', { name, email });
@@ -211,7 +219,7 @@ async function registroPublic(req, env, token) {
   if (!l || l.demo || !APPS[l.app]) return malo();
   let biz;
   try { biz = await callApp(env, l.app, 'GET', `/businesses/${encodeURIComponent(l.business_id)}`); } catch { return malo(); }
-  const p = { app: l.app, name: biz.name }, base = appBase(env, l.app);
+  const p = { app: l.app, name: biz.name, token }, base = appBase(env, l.app);
   if (l.reg_used_at) return page('Link ya usado', `<h1>${esc(biz.name)} ya tiene dueño</h1><p>Este link ya se usó. Entra con tu correo y contraseña.</p>${base ? `<a class="btn" href="${esc(base)}/">Ir a ${esc(APPS[l.app].name)}</a>` : ''}`, 410, l.app);
   if (req.method !== 'POST') return claimForm(p);
   const f = await req.formData().catch(() => null);
@@ -221,7 +229,7 @@ async function registroPublic(req, env, token) {
   const lock = await env.DB.prepare('UPDATE biz_links SET reg_used_at = ?, reg_email = ? WHERE reg_token = ? AND reg_used_at IS NULL').bind(Date.now(), email, token).run();
   if (!lock.meta.changes) return registroPublic(new Request(req.url), env, token);
   let r;
-  try { r = await callApp(env, l.app, 'POST', `/businesses/${encodeURIComponent(l.business_id)}/users`, { email, name, role: 'owner' }); }
+  try { r = await callApp(env, l.app, 'POST', `/businesses/${encodeURIComponent(l.business_id)}/users`, { email, name, role: 'owner', publico: true }); }
   catch (e) {
     await env.DB.prepare('UPDATE biz_links SET reg_used_at = NULL, reg_email = NULL WHERE reg_token = ?').bind(token).run();
     return claimForm(p, e.status === 400 || e.status === 409 ? e.message : 'No pudimos registrarte en este momento. Intenta de nuevo en un rato.', { name, email });
