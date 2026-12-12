@@ -558,3 +558,13 @@ body[data-tab="finanzas"] .dw-main,body[data-tab="nomina"] .dw-main,body[data-ta
   .bizdrawer{--bs-offcanvas-width:460px;top:var(--dw-top-h)!important;z-index:1020;border-left:1px solid var(--dw-borde)!important;box-shadow:none}
   body.dw-ficha .dw-main{margin-right:460px;transition:margin-right .2s}
 }
+
+/* IA Diwilo: lista de chats (discreta), adjuntos */
+.ia-chw{position:relative}.ia-hb{border:0;background:transparent;color:inherit;opacity:.5;padding:4px 6px;border-radius:8px;line-height:1;display:inline-flex;align-items:center;gap:2px;font-size:15px}.ia-hb:hover,.ia-hb[aria-expanded="true"]{opacity:1;background:var(--fill,rgba(127,127,127,.12))}
+#iaChatsN{font-size:10px;font-weight:600}
+.ia-chl{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:260px;max-height:320px;overflow:auto;padding:8px;border-radius:12px;background:var(--bs-body-bg,#111);border:1px solid var(--edge,rgba(127,127,127,.25));box-shadow:0 12px 30px rgba(0,0,0,.35);display:grid;gap:2px}
+.ia-chl>b{font-size:12px;padding:2px 6px 6px;opacity:.7}.ia-chn{font-size:10px;opacity:.5;padding:6px 6px 0}
+.ia-ch{display:flex;align-items:center;border-radius:8px}.ia-ch:hover,.ia-ch.on{background:var(--fill,rgba(127,127,127,.12))}
+.ia-ch button{border:0;background:transparent;color:inherit;text-align:left;padding:6px}.ia-ch [data-ch]{flex:1;min-width:0;display:grid}.ia-ch [data-ch] span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.ia-ch small{font-size:11px;opacity:.55}.ia-ch [data-chx]{opacity:.4}.ia-ch [data-chx]:hover{opacity:1}
+.ia-clip{align-self:center}.ia-adj{display:flex;align-items:center;gap:6px;margin:0 12px 6px;padding:5px 8px;border-radius:10px;background:var(--fill,rgba(127,127,127,.12));font-size:12px}.ia-adj span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ia-adj i{margin-right:4px}.ia-adj button{border:0;background:transparent;color:inherit;opacity:.6}
+.ia-file{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;margin:0 0 4px;border-radius:999px;background:rgba(255,255,255,.12);font-size:12px}.ia-file+*{display:block}

@@ -534,8 +534,8 @@ export async function assistantApi(req, env, path, adminEmail, callAI, execCtx) 
     try { return json(await exec()); } catch (e) { return json({ error: e.message || 'No se pudo hacer' }, e.status || 500); }
   }
 
-  const history = (Array.isArray(b.messages) ? b.messages : []).slice(-12)
-    .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 4000) })).filter((m) => m.content);
+  const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12);   // el último (puede traer un archivo adjunto) llega hasta 8.000 letras
+  const history = msgs.map((m, i) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, i === msgs.length - 1 ? 8000 : 4000) })).filter((m) => m.content);
   if (!history.length || history[history.length - 1].role !== 'user') return json({ error: 'Escribe una pregunta' }, 400);
   const chat = async (onStep) => {
     const r = await agentLoop(env, { system: systemPrompt(ctx), history, ctx, mode: 'chat', onStep });

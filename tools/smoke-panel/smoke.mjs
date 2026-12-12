@@ -101,6 +101,20 @@ try {
       ok(await p.evaluate(() => /Alerta de prueba/.test(document.querySelector('[data-notifs]').innerText)), `${tag}: la alerta del Dashboard no llegó a la campana`);
       ok(!pedidos.some((u) => /phosphor/i.test(u)), `${tag}: sigue cargando Phosphor`);
       ok(await p.evaluate(() => !document.querySelector('[class*="ph-"]')), `${tag}: quedan íconos ph-*`);
+      // IA Diwilo: chat nuevo, lista de chats (discreta) y archivo adjunto
+      await p.evaluate(() => document.querySelector('#iaFab').click());
+      const fileIn = await p.$('#iaFile'); const tmp = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prueba-ia.csv'); fs.writeFileSync(tmp, 'nombre,correo\nAna,a@b.co\n');
+      await fileIn.uploadFile(tmp); await wait(200); fs.unlinkSync(tmp);
+      const adjunto = await p.evaluate(() => !document.querySelector('#iaAdj').hidden && /prueba-ia\.csv/.test(document.querySelector('#iaAdj').innerText));
+      await p.evaluate(() => { const f = document.querySelector('#iaForm'); f.q.value = 'Registra estos contactos'; f.requestSubmit(); }); await wait(600);
+      await p.evaluate(() => document.querySelector('#iaNew').click());
+      await p.evaluate(() => { const f = document.querySelector('#iaForm'); f.q.value = 'Segunda pregunta'; f.requestSubmit(); }); await wait(600);
+      await p.evaluate(() => document.querySelector('#iaChats').click());
+      const ch = await p.evaluate(() => ({ n: document.querySelectorAll('#iaChatsL [data-ch]').length, t: document.querySelector('#iaChatsL').innerText, op: getComputedStyle(document.querySelector('#iaChats')).opacity }));
+      await p.evaluate(() => [...document.querySelectorAll('#iaChatsL [data-ch]')].find((b) => /prueba-ia/.test(b.innerText))?.click()); await wait(200);
+      const abierto = await p.evaluate(() => ({ file: !!document.querySelector('#iaLog .ia-file'), txt: document.querySelector('#iaLog').innerText }));
+      ok(adjunto && ch.n >= 2 && ch.n <= 15 && /prueba-ia\.csv/.test(ch.t) && /Segunda pregunta/.test(ch.t) && abierto.file && /Registra estos contactos/.test(abierto.txt), `${tag}: IA Diwilo sin chats o adjunto: ${JSON.stringify([adjunto, ch.n, abierto])}`);
+      await p.evaluate(() => document.querySelector('#iaClose').click());
       ok(uncaught.length === 0, `${tag}: errores sin capturar: ${[...new Set(uncaught)].join(' | ')}`);
       await p.close();
     }
