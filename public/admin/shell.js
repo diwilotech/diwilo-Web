@@ -9,6 +9,7 @@
   const MENU = [
     { id: 'dashboard', nombre: 'Inicio', icono: 'bi-speedometer2', mod: 'dashboard' },
     { id: 'resumen', nombre: 'En vivo', icono: 'bi-activity', mod: 'resumen' },
+    { id: 'tareas', nombre: 'Tareas', icono: 'bi-check2-square', mod: 'tareas' },
     { id: 'negocios', nombre: 'Negocios', icono: 'bi-buildings', mod: ['negocios', 'modulos'], badge: 'bizBadge' },
     { id: 'marketing', nombre: 'Marketing', icono: 'bi-megaphone', mod: 'marketing', badge: 'leadBadge' },
     { id: 'finanzas', nombre: 'Finanzas', icono: 'bi-pie-chart', mod: 'finanzas' },
