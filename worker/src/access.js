@@ -7,6 +7,7 @@
  * En local, sin ACCESS_AUD, se usa DEV_ADMIN_EMAIL de .dev.vars.
  * Opcional: ADMIN_EMAILS (correos separados por coma) restringe aún más quién entra.
  */
+import { nuevos } from './centrales.js';
 const enc = new TextEncoder();
 let certCache = { keys: null, at: 0 };
 
@@ -51,7 +52,7 @@ function cookie(req, name) {
 // Pestañas del panel que se pueden dar o quitar a cada persona del equipo.
 export const MODULES = {
   dashboard: 'Inicio', resumen: 'En vivo', negocios: 'Negocios (matrículas)', modulos: 'Módulos (planes y catálogo, dentro de Negocios)', marketing: 'Marketing',
-  finanzas: 'Finanzas', proyectos: 'Proyectos (cotizaciones y cuentas de cobro)', sitios: 'Sitios web', nomina: 'Nómina', blog: 'Blog', ia: 'IA', marca: 'Marca', contenido: 'Videos', whatsapp: 'Mensajes (WhatsApp, Instagram y Messenger)',
+  finanzas: 'Finanzas', proyectos: 'Proyectos (cotizaciones y cuentas de cobro)', nomina: 'Nómina', blog: 'Blog', ia: 'IA', marca: 'Marca', contenido: 'Videos', whatsapp: 'Mensajes (WhatsApp, Instagram y Messenger)',
 };
 // Lo que ve una persona nueva del equipo: sin Negocios, Finanzas ni Marketing (se le pueden dar luego).
 export const DEFAULT_MODULES = ['dashboard', 'resumen', 'modulos', 'blog'];
@@ -73,7 +74,7 @@ export async function adminAccess(req, env) {
   }
   if (!email) return null;
   const allowed = (env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  if (!allowed.length || allowed.includes(email)) return { email, owner: true, modules: Object.keys(MODULES) };
+  if (!allowed.length || allowed.includes(email)) return { email, owner: true, modules: [...Object.keys(MODULES), ...(await nuevos(env)).map((m) => m.id)] };
   await ensureTeam(env);
   const row = await env.DB.prepare('SELECT modules FROM team WHERE email=? AND active=1').bind(email).first();
   if (!row) return null;

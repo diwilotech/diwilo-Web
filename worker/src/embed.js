@@ -11,17 +11,20 @@
 import { ccall, cmedia, ctxFor, syncLeads } from './central.js';
 import { propiasDiwilo } from './propias.js';
 import { setPrefs } from './access.js';
+import { nuevos } from './centrales.js';
 
 const ORG_RE = /^(diwilo|[a-z]+:[A-Za-z0-9_-]{1,64})$/;
-const MODULOS = { finanzas: 'Finanzas', marketing: 'Marketing', nomina: 'Nómina', proyectos: 'Proyectos', sitios: 'Sitios web', ai: 'IA', marca: 'Marca', dashboard: 'Inicio', whatsapp: 'Mensajes' };
-const ICONOS = { finanzas: 'bi-pie-chart', marketing: 'bi-megaphone', nomina: 'bi-people-fill', proyectos: 'bi-kanban', sitios: 'bi-window-stack', ai: 'bi-robot', marca: 'bi-palette', dashboard: 'bi-speedometer2', whatsapp: 'bi-chat-dots' };
+const MODULOS = { finanzas: 'Finanzas', marketing: 'Marketing', nomina: 'Nómina', proyectos: 'Proyectos', ai: 'IA', marca: 'Marca', dashboard: 'Inicio', whatsapp: 'Mensajes' };
+const ICONOS = { finanzas: 'bi-pie-chart', marketing: 'bi-megaphone', nomina: 'bi-people-fill', proyectos: 'bi-kanban', ai: 'bi-robot', marca: 'bi-palette', dashboard: 'bi-speedometer2', whatsapp: 'bi-chat-dots' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const text = (body, status, type = 'text/plain; charset=utf-8', extra = {}) => new Response(body, { status, headers: { 'content-type': type, 'cache-control': 'no-store', ...extra } });
 const cookieOrg = (req) => /(?:^|;\s*)dwl_org=([^;]+)/.exec(req.headers.get('cookie') || '')?.[1];
 
 export async function embedPage(req, env, url, email) {
-  const m = /^\/admin\/m\/(finanzas|marketing|nomina|proyectos|sitios|ai|marca|dashboard|whatsapp|iniciomods|calendario|datatable|dwviz|agentemod|inicio)(\.js)?$/.exec(url.pathname);
-  if (!m || (/^inicio/.test(m[1]) && !m[2])) return text('No encontrado', 404);   // «inicio» es solo código: la figura del Inicio (Diwilo Modulos /m/inicio.js) y el Inicio por módulos (/m/iniciomods.js)
+  const extra = await nuevos(env);   // módulos centrales nuevos: entran solos (ver centrales.js)
+  const m = /^\/admin\/m\/(finanzas|marketing|nomina|proyectos|ai|marca|dashboard|whatsapp|iniciomods|calendario|datatable|dwviz|agentemod|inicio|[a-z][a-z0-9]{1,30})(\.js)?$/.exec(url.pathname);
+  const conocido = m && (/^(finanzas|marketing|nomina|proyectos|ai|marca|dashboard|whatsapp|iniciomods|calendario|datatable|dwviz|agentemod|inicio)$/.test(m[1]) || extra.some((x) => x.id === m[1]));
+  if (!conocido || (/^inicio/.test(m[1]) && !m[2])) return text('No encontrado', 404);   // «inicio» es solo código: la figura del Inicio (Diwilo Modulos /m/inicio.js) y el Inicio por módulos (/m/iniciomods.js)
   if (!env.MODULOS) return text('Falta la conexión con Diwilo Modulos (service binding MODULOS)', 503);
   const [, id, js] = m;
   if (js) {
@@ -38,7 +41,7 @@ export async function embedPage(req, env, url, email) {
     app: { id: ctx.app, nombre: 'Diwilo' }, user: ctx.user, role: 'owner',
     business: { id: ctx.business.id, name: ctx.business.name || 'Diwilo', readOnly: false },
     settings: { tema: ctx.business.tema || 'violeta', modo: 'light', logo: null },
-    modules: Object.entries(MODULOS).map(([k, nombre], orden) => ({ id: k, nombre, icono: ICONOS[k], orden, widgets: [], configurar: 'admin' })), businesses: [],
+    modules: [...Object.entries(MODULOS).map(([k, nombre], orden) => ({ id: k, nombre, icono: ICONOS[k], orden, widgets: [], configurar: 'admin' })), ...extra.map((x, i) => ({ id: x.id, nombre: x.nombre, icono: x.icono, orden: 50 + i, widgets: [], configurar: 'admin' }))], businesses: [],
   };
   const html = `<!doctype html>
 <html lang="es" data-dw-tema="${esc(me.settings.tema)}" data-bs-theme="light">
@@ -47,7 +50,7 @@ export async function embedPage(req, env, url, email) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <script>try{var t=JSON.parse(localStorage.getItem('dw_tema')||'{}');if(t.tema)document.documentElement.setAttribute('data-dw-tema',t.tema);document.documentElement.setAttribute('data-bs-theme',t.modo||'light')}catch(e){}</script>
-<title>${esc(MODULOS[id])} · Diwilo</title>
+<title>${esc(MODULOS[id] || extra.find((x) => x.id === id)?.nombre || id)} · Diwilo</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link href="/admin/embed/diwilo.css" rel="stylesheet">

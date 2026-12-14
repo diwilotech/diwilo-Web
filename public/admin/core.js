@@ -156,6 +156,13 @@
   const MOVED = { links: ['marketing', 'campanas'], cards: ['marketing', 'tarjetas'], leads: ['marketing', 'contactos'], chats: ['ia', 'chats'], ajustes: ['ia', 'ajustes'], api: ['ia', 'api'], modulos: ['negocios', 'planes'] };
   async function go(id) {
     if (MOVED[id]) { try { sessionStorage.setItem(MOVED[id][0] === 'ia' ? 'dwl_ia_view' : MOVED[id][0] === 'negocios' ? 'dwl_neg_view' : 'dwl_mk_view', MOVED[id][1]); } catch {} id = MOVED[id][0]; }
+    // Módulo central nuevo (me.extras): su sección se crea sola y muestra la página del módulo en un iframe
+    if (!$(`[data-section="${id}"]`) && (Admin.me?.extras || []).some((x) => x.id === id)) {
+      const s = document.createElement('section'); s.dataset.section = id; s.hidden = true; $('#dw-content').appendChild(s);
+      const titulo = Admin.me.extras.find((x) => x.id === id).nombre;
+      factories[id] ||= () => ({ show() { const sec = $(`[data-section="${id}"]`); if (!sec.querySelector('iframe')) sec.innerHTML = `<iframe class="modframe" title="${esc(titulo)}" src="/admin/m/${id}?org=diwilo"></iframe>`; } });
+      tabs[id] ||= factories[id](Admin);
+    }
     if (!$(`[data-section="${id}"]`)) id = 'resumen';
     if (Admin.me && !Admin.me.owner && !(id === 'equipo' ? false : Admin.me.modules.includes(id) || (id === 'negocios' && Admin.me.modules.includes('modulos')))) id = Admin.first;
     if (current && current !== id) tabs[current]?.hide?.();

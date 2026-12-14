@@ -13,7 +13,6 @@
     { id: 'marketing', nombre: 'Marketing', icono: 'bi-megaphone', mod: 'marketing', badge: 'leadBadge' },
     { id: 'finanzas', nombre: 'Finanzas', icono: 'bi-pie-chart', mod: 'finanzas' },
     { id: 'proyectos', nombre: 'Proyectos', icono: 'bi-kanban', mod: 'proyectos' },
-    { id: 'sitios', nombre: 'Sitios web', icono: 'bi-window-stack', mod: 'sitios' },
     { id: 'nomina', nombre: 'Nómina', icono: 'bi-people-fill', mod: 'nomina' },
     { id: 'whatsapp', nombre: 'Mensajes', icono: 'bi-chat-dots', mod: 'whatsapp' },
     { id: 'marca', nombre: 'Marca', icono: 'bi-palette', mod: 'marca' },
@@ -41,6 +40,9 @@
   function render(me, go) {
     const allowed = new Set(me.modules);
     items = MENU.filter((m) => me.owner || [].concat(m.mod).some((x) => allowed.has(x)));
+    // Módulos centrales nuevos de Diwilo Modulos (me.extras): entran solos después de Proyectos, sin tocar el panel
+    const extras = (me.extras || []).filter((x) => !items.some((m) => m.id === x.id)).map((x) => ({ id: x.id, nombre: x.nombre, icono: x.icono, mod: x.id }));
+    if (extras.length) { const k = items.findIndex((m) => m.id === 'proyectos'); items.splice(k < 0 ? items.length : k + 1, 0, ...extras); }
     const foot = FOOT.filter((m) => (m.owner ? me.owner : me.owner || [].concat(m.mod).some((x) => allowed.has(x))));
     const all = [...items, ...foot];
     const bottom = all.slice(0, 4);
