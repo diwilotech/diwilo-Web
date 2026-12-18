@@ -155,6 +155,7 @@
   // Pestañas que ahora viven dentro de otra (enlaces viejos y última pestaña recordada).
   const MOVED = { links: ['marketing', 'campanas'], cards: ['marketing', 'tarjetas'], leads: ['marketing', 'contactos'], chats: ['ia', 'chats'], ajustes: ['ia', 'ajustes'], api: ['ia', 'api'], modulos: ['negocios', 'planes'] };
   async function go(id) {
+    if (id === 'resumen') id = 'sitios';   // «En vivo» pasó a Sitio web → En vivo (estadísticas de diwilo.com)
     if (MOVED[id]) { try { sessionStorage.setItem(MOVED[id][0] === 'ia' ? 'dwl_ia_view' : MOVED[id][0] === 'negocios' ? 'dwl_neg_view' : 'dwl_mk_view', MOVED[id][1]); } catch {} id = MOVED[id][0]; }
     // Módulo central nuevo (me.extras): su sección se crea sola y muestra la página del módulo en un iframe
     if (!$(`[data-section="${id}"]`) && (Admin.me?.extras || []).some((x) => x.id === id)) {
@@ -163,7 +164,7 @@
       factories[id] ||= () => ({ show() { const sec = $(`[data-section="${id}"]`); if (!sec.querySelector('iframe')) sec.innerHTML = `<iframe class="modframe" title="${esc(titulo)}" src="/admin/m/${id}?org=diwilo"></iframe>`; } });
       tabs[id] ||= factories[id](Admin);
     }
-    if (!$(`[data-section="${id}"]`)) id = 'resumen';
+    if (!$(`[data-section="${id}"]`)) id = 'dashboard';
     if (Admin.me && !Admin.me.owner && !(id === 'equipo' ? false : Admin.me.modules.includes(id) || (id === 'negocios' && Admin.me.modules.includes('modulos')))) id = Admin.first;
     if (current && current !== id) tabs[current]?.hide?.();
     current = id;
@@ -308,7 +309,7 @@
     // Cada persona ve solo las pestañas de sus módulos; Equipo es del titular (lo filtra el shell).
     Admin.me = me;
     AdminShell.render(me, go);
-    Admin.first = me.modules[0] || 'resumen';
+    Admin.first = me.modules.find((m) => m !== 'resumen') || 'dashboard';
     $('#login').hidden = true; $('#app').hidden = false;
     refreshLeadBadge();
     refreshBizBadge();
@@ -316,7 +317,7 @@
     const fromHash = location.hash.slice(1);
     if (fromHash) history.replaceState(null, '', location.pathname);
     let last = null; try { last = sessionStorage.getItem('dwl_admin_tab'); } catch {}
-    go(fromHash || last || 'resumen');
+    go(fromHash || last || 'dashboard');
   }
   start();
 })();

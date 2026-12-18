@@ -18,7 +18,7 @@
     chatsN();
   };
   const ctx = () => {
-    let tab = 'resumen', org = 'diwilo';
+    let tab = 'dashboard', org = 'diwilo';
     try { tab = sessionStorage.getItem('dwl_admin_tab') || tab; org = sessionStorage.getItem('dwl_hub_org') || org; } catch {}
     return { tab, org };
   };

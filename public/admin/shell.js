@@ -8,7 +8,6 @@
   // Módulos del panel en el orden del menú. `mod` = permiso que lo habilita (ver adminModule en worker/src/index.js).
   const MENU = [
     { id: 'dashboard', nombre: 'Inicio', icono: 'bi-speedometer2', mod: 'dashboard' },
-    { id: 'resumen', nombre: 'En vivo', icono: 'bi-activity', mod: 'resumen' },
     { id: 'negocios', nombre: 'Negocios', icono: 'bi-buildings', mod: ['negocios', 'modulos'], badge: 'bizBadge' },
     { id: 'marketing', nombre: 'Marketing', icono: 'bi-megaphone', mod: 'marketing', badge: 'leadBadge' },
     // Aquí entran Sitio web, Blog y Medios (módulos centrales con orden 71-79): presencia digital junta, con Marca al final
@@ -79,7 +78,7 @@
     document.getElementById('dw-shell').innerHTML = `
       <a class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-primary" style="z-index:2000" href="#dw-content">Saltar al contenido</a>
       <header class="dw-top">
-        <a class="dw-brand" data-mod="${esc(items[0]?.id || 'resumen')}" href="#"><span class="dw-brand__logo"><img src="/assets/img/brand/logo-mark.svg" alt="" data-brand-logo></span><span class="dw-brand__name d-none d-lg-inline" data-brand-name>Diwilo</span></a>
+        <a class="dw-brand" data-mod="${esc(items[0]?.id || 'dashboard')}" href="#"><span class="dw-brand__logo"><img src="/assets/img/brand/logo-mark.svg" alt="" data-brand-logo></span><span class="dw-brand__name d-none d-lg-inline" data-brand-name>Diwilo</span></a>
         <span class="dw-top__sep d-none d-lg-inline">/</span>
         <span class="dw-top__title" data-top-title></span>
         <span class="dw-top__spacer"></span>
