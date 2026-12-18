@@ -38,6 +38,25 @@
   let items = [];
   const link = (m, inBottom) => `<li class="${inBottom.has(m.id) ? 'dw-in-bottom' : ''}"><a data-mod="${esc(m.id)}" href="#${esc(m.id)}" title="${esc(m.nombre)}"><i class="bi ${esc(m.icono)}"></i><span>${esc(m.nombre)}</span>${m.badge ? `<span class="badge ms-auto" id="${m.badge}" hidden></span>` : ''}</a></li>`;
 
+  // Menú por funciones (igual que en las apps Diwilo): arriba Inicio; luego grupos separados por una línea con un texto chiquito.
+  const GRUPOS = [
+    { titulo: 'Clientes y presencia', nota: 'Atraer, vender y atender', ids: ['marketing', 'whatsapp', 'sitios', 'blog', 'medios', 'marca', 'contenido'] },
+    { titulo: 'Plataforma Diwilo', nota: 'Negocios, apps y lo que pasa en vivo', ids: null },
+    { titulo: 'Administración', nota: 'Dinero, equipo y proyectos', ids: ['proyectos', 'tareas', 'finanzas', 'nomina'] },
+  ];
+  function menuPorGrupos(lista, link, enBarra) {
+    const fijos = GRUPOS.flatMap((g) => g.ids || []);
+    let html = lista.filter((m) => m.id === 'dashboard').map(link).join('');
+    const resto = lista.filter((m) => m.id !== 'dashboard');
+    for (const g of GRUPOS) {
+      const ms = g.ids ? resto.filter((m) => g.ids.includes(m.id)).sort((a, b) => g.ids.indexOf(a.id) - g.ids.indexOf(b.id)) : resto.filter((m) => !fijos.includes(m.id));
+      if (!ms.length) continue;
+      const oculto = ms.every((m) => enBarra.has(m.id)) ? ' dw-in-bottom' : '';
+      html += `<li class="dw-nav__grupo${oculto}" aria-hidden="true"><span>${g.titulo}</span><small>${g.nota}</small></li>` + ms.map(link).join('');
+    }
+    return `<ul class="dw-nav">${html}</ul>`;
+  }
+
   function render(me, go) {
     const allowed = new Set(me.modules);
     items = MENU.filter((m) => me.owner || [].concat(m.mod).some((x) => allowed.has(x)));
@@ -80,7 +99,7 @@
       </header>
       <aside class="offcanvas-lg offcanvas-start dw-side" tabindex="-1" id="dwSide" aria-label="Menú">
         <div class="offcanvas-header border-bottom"><span class="fw-bold">Diwilo</span><button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#dwSide" aria-label="Cerrar"></button></div>
-        <div class="offcanvas-body"><nav><ul class="dw-nav">${items.map((m) => link(m, inBottom)).join('')}</ul></nav></div>
+        <div class="offcanvas-body"><nav>${menuPorGrupos(items, (m) => link(m, inBottom), inBottom)}</nav></div>
         <div class="dw-side__foot"><ul class="dw-nav dw-nav--foot">${foot.map((m) => link(m, inBottom)).join('')}</ul><button class="dw-iconbtn w-100 dw-collapse" data-mini title="Contraer o expandir el menú" aria-label="Contraer o expandir el menú"><i class="bi bi-chevron-double-left"></i></button></div>
       </aside>
       <nav class="dw-bottom" aria-label="Menú principal">

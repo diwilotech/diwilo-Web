@@ -86,6 +86,12 @@ body.dw { background: var(--dw-fondo); font-family: Inter, system-ui, -apple-sys
 .dw-nav a:hover { background: var(--dw-activo-bg); }
 .dw-nav a.active { background: var(--dw-activo-bg); color: var(--dw-activo-texto); font-weight: 600; }
 .dw-nav__sep { margin: 8px 12px; border-top: 1px solid var(--dw-borde); }
+/* Menú por funciones: línea y texto chiquito por grupo (shell.js → menuPorGrupos) */
+.dw-nav__grupo { list-style: none; margin: 10px 8px 2px; padding: 8px 4px 0; border-top: 1px solid var(--dw-borde); line-height: 1.2; }
+.dw-nav__grupo span { display: block; font-size: .66rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.dw-nav__grupo small { display: block; font-size: .68rem; opacity: .6; }
+.dw-mini .dw-side .dw-nav__grupo { margin: 6px 10px; padding: 0; }
+.dw-mini .dw-side .dw-nav__grupo span, .dw-mini .dw-side .dw-nav__grupo small { display: none; }
 .dw-side__foot { padding: 0 0 10px; border-top: 1px solid var(--dw-borde); display: grid; gap: 2px; }
 .dw-collapse { display: none; }
 
