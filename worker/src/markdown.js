@@ -1,7 +1,7 @@
 /* Negociación de contenido para agentes: Accept: text/markdown → versión .md de la página.
    Los navegadores siguen recibiendo HTML. También añade cabeceras Link (RFC 8288). */
 
-const LINKS = [
+export const LINKS = [
   '</.well-known/api-catalog>; rel="api-catalog"',
   '</openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json"',
   '</docs/api>; rel="service-doc"',

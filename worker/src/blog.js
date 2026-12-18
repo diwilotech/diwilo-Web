@@ -19,6 +19,7 @@ import { generateCover } from './images.js';
 import { renderMarkdown, plainText, slugify } from '../../public/assets/js/md.js';
 import { HEAD, NAV, FOOTER } from './shell.js';
 import { adminEmail } from './access.js';
+import { ccall } from './central.js';
 
 const SITE = 'https://diwilo.com';
 const PER_PAGE = 9;
@@ -412,13 +413,42 @@ export async function blogAdmin(req, env, path, url, email) {
 
 // Borrador escrito por un agente (IA → Agentes). Nunca se publica solo: queda en Blog → Borradores.
 // Cambia solo la portada de una entrada (la usan IA Diwilo y los agentes)
+// El blog de Diwilo vive ahora en Sitios web (sitio con dominio diwilo.com, módulo de Diwilo Modulos). Mientras ese sitio no exista,
+// los agentes siguen usando la tabla vieja «posts» (respaldo).
+export async function sitioBlog(env) {
+  if (!env.MODULOS) return null;
+  try {
+    const r = await ccall(env, 'diwilo', null, 'GET', '/api/sitios/sitios', { query: 'limit=100' });
+    return (JSON.parse(r.body).rows || []).find((x) => x.dominio === 'diwilo.com' && x.config?.blog?.activo) || null;
+  } catch { return null; }
+}
+async function sitiosJson(env, method, path, body) {
+  const r = await ccall(env, 'diwilo', null, method, path, body === undefined ? {} : { body });
+  const d = JSON.parse(r.body || '{}');
+  if (r.status >= 400) throw new Error(d.error || `Sitios web respondió ${r.status}`);
+  return d;
+}
+// Entradas para las herramientas de IA (resumen y buscar por título)
+export async function entradasBlog(env, q = '') {
+  const s = await sitioBlog(env);
+  if (!s) return null;
+  return (await sitiosJson(env, 'GET', `/api/sitios/sitios/${s.id}/entradas${q ? `?q=${encodeURIComponent(q)}` : ''}`)).rows.map((p) => ({ ...p, sitio_id: s.id }));
+}
+
 export async function setPostCover(env, id, dataUrl) {
   if (!DATA_IMG.test(dataUrl) || dataUrl.length > 2_800_000) throw new Error('La portada no es válida o pesa más de 2 MB');
+  const s = await sitioBlog(env);
+  if (s) { await sitiosJson(env, 'POST', `/api/sitios/sitios/${s.id}/entradas`, { id, cover: dataUrl }); return; }
   const r = await env.DB.prepare('UPDATE posts SET cover_data = ?, updated_at = ? WHERE id = ?').bind(dataUrl, now(), id).run();
   if (!r.meta.changes) throw new Error('No encontré esa entrada');
 }
 
 export async function createDraft(env, b) {
+  const s = await sitioBlog(env);
+  if (s) {
+    const r = await sitiosJson(env, 'POST', `/api/sitios/sitios/${s.id}/entradas`, { title: b.title, excerpt: b.excerpt, content: b.content, category: b.category, tags: b.tags, author: b.author, seo_desc: b.seo_desc, status: 'borrador', ...(b.cover ? { cover: b.cover } : {}) });
+    return { id: r.id, slug: r.slug };
+  }
   let base = slugify(b.slug || b.title) || `borrador-${Date.now().toString(36)}`, slug = base;
   for (let i = 2; await env.DB.prepare('SELECT 1 FROM posts WHERE slug = ?').bind(slug).first(); i++) slug = `${base}-${i}`;
   return savePost(env.DB, { ...b, slug, status: 'draft', published_at: null });

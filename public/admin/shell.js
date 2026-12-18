@@ -17,7 +17,7 @@
     { id: 'whatsapp', nombre: 'Mensajes', icono: 'bi-chat-dots', mod: 'whatsapp' },
     { id: 'marca', nombre: 'Marca', icono: 'bi-palette', mod: 'marca' },
     { id: 'contenido', nombre: 'Videos', icono: 'bi-camera-reels', mod: 'contenido' },
-    { id: 'blog', nombre: 'Blog', icono: 'bi-journal-text', mod: 'blog' },
+    // El Blog pasó a Sitios web (sitio Diwilo → pestaña Blog); la pestaña vieja ya no sale en el menú
   ];
   // IA va abajo en el menú, junto a Equipo, igual que en todas las apps Diwilo
   const FOOT = [{ id: 'ia', nombre: 'IA', icono: 'bi-robot', mod: 'ia' }, { id: 'credenciales', nombre: 'Credenciales', icono: 'bi-key', owner: true }, { id: 'equipo', nombre: 'Equipo', icono: 'bi-people', owner: true }];

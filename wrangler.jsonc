@@ -18,11 +18,9 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // Rutas que pasan primero por el Worker (lo demás se sirve directo como archivo).
-    "run_worker_first": [
-      "/", "/contacto", "/servicios", "/apps", "/arquitectura", "/privacidad", "/derechos-de-autor", "/docs/api",
-      "/api/*", "/admin/api/*", "/admin/m/*", "/v1/*", "/l/*", "/c/*", "/mcp", "/blog", "/blog.md", "/blog/*", "/validar/*", "/wa/*", "/google/*", "/ingreso/*", "/unirse/*", "/demo/*"
-    ]
+    // Todo pasa primero por el Worker (menos /assets/*): así los dominios propios de los sitios (Sitios web) no reciben archivos de diwilo.com.
+    // Para diwilo.com el Worker entrega los archivos de public/ como antes.
+    "run_worker_first": ["/*", "!/assets/*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "diwilo-admin-db", "database_id": "076cb7c8-d60b-4cff-918f-2de045696be8" }

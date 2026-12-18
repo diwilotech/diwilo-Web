@@ -12,7 +12,7 @@ import { listOrgs as hubOrgs } from './orgs.js';
 import { submitVideo } from './videos.js';
 import { ctool, centralSummary } from './central.js';
 import { readPage, readFeed, news, search, realUrl } from './web.js';
-import { createDraft, setPostCover } from './blog.js';
+import { createDraft, setPostCover, entradasBlog } from './blog.js';
 import { generateCover } from './images.js';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -86,8 +86,12 @@ export const TOOLS = {
 
   blog_resumen: {
     desc: 'Entradas del blog: títulos, estado (publicada, programada o borrador), categoría y lecturas; las más leídas primero.', args: '{}',
-    run: (env) => all(env, `SELECT id, title, slug, category, status, views, published_at FROM posts ORDER BY views DESC, updated_at DESC LIMIT 40`)
-      .then((r) => r.map((p) => ({ ...p, estado: p.status !== 'published' ? 'borrador' : p.published_at > Date.now() ? 'programada' : 'publicada', published_at: undefined, status: undefined }))),
+    async run(env) {
+      const nuevas = await entradasBlog(env);   // el blog vive en Sitios web (sitio diwilo.com)
+      if (nuevas) return nuevas.sort((x, y) => y.views - x.views).slice(0, 40).map((p) => ({ id: p.id, title: p.title, slug: p.slug, category: p.category, views: p.views, estado: p.estado }));
+      return all(env, `SELECT id, title, slug, category, status, views, published_at FROM posts ORDER BY views DESC, updated_at DESC LIMIT 40`)
+        .then((r) => r.map((p) => ({ ...p, estado: p.status !== 'published' ? 'borrador' : p.published_at > Date.now() ? 'programada' : 'publicada', published_at: undefined, status: undefined })));
+    },
   },
   temas_de_clientes: {
     desc: 'Lo que preguntan y necesitan los clientes: temas y mensajes de los leads y preguntas hechas al chat del sitio en los últimos N días (por defecto 60). Sirve para elegir temas de blog o campañas.',
@@ -215,7 +219,7 @@ No inventes nada que no esté en los textos. Cita con [n].`,
     },
   },
   blog_crear_borrador: {
-    write: true, desc: 'Escribe un artículo completo y PROFUNDO para el blog y lo deja como BORRADOR (nunca se publica solo). La portada de marca (la misma de las primeras entradas, con el título exacto) se le pone sola al abrir Blog en el panel; no hace falta crearla. Antes usa investigar_tema: sus notas y fuentes se le pasan solas al redactor.',
+    write: true, desc: 'Escribe un artículo completo y PROFUNDO para el blog y lo deja como BORRADOR (nunca se publica solo). La portada de marca se pone desde Sitios web → Diwilo → Blog («Portada de marca»). Antes usa investigar_tema: sus notas y fuentes se le pasan solas al redactor.',
     args: '{ "titulo": texto, "enfoque": "de qué trata, para quién y qué debe responder", "categoria"?: texto, "etiquetas"?: "a, b, c", "palabras"?: número, "idea_portada"?: "qué mostrar en la imagen", "portada"?: true|false (solo si quieres una ilustración con IA; por defecto la portada de marca se pone sola) }',
     summary: (a) => `Escribir el borrador «${a.titulo}»${a.categoria ? ` (${a.categoria})` : ''} para el blog${a.portada === true ? ', con ilustración IA' : ''}${a._investigacion ? ` · con investigación de ${a._investigacion.fuentes.length} fuentes` : ''}`,
     // Al proponer, la investigación se guarda con la acción para que esté cuando la apruebes
@@ -248,7 +252,8 @@ No pongas el título como # al inicio. Unas ${words} palabras. ${inv ? 'Usa los 
     args: '{ "id"?: número, "titulo"?: texto, "idea"?: "qué mostrar en la imagen" }',
     summary: (a) => `Crear con IA la portada de la entrada ${a.titulo ? `«${a.titulo}»` : `#${a.id}`}`,
     async run(env, a, ctx) {
-      const post = a.id ? await env.DB.prepare('SELECT id, title, excerpt FROM posts WHERE id = ?').bind(Number(a.id)).first()
+      const nuevas = await entradasBlog(env, a.id ? '' : String(a.titulo || ''));
+      const post = nuevas ? (a.id ? nuevas.find((p) => p.id === Number(a.id)) : nuevas[0]) : a.id ? await env.DB.prepare('SELECT id, title, excerpt FROM posts WHERE id = ?').bind(Number(a.id)).first()
         : await env.DB.prepare('SELECT id, title, excerpt FROM posts WHERE lower(title) LIKE ? ORDER BY updated_at DESC LIMIT 1').bind(`%${String(a.titulo || '').toLowerCase()}%`).first();
       if (!post) throw new Error('No encontré esa entrada del blog');
       await setPostCover(env, post.id, await generateCover(env, { title: post.title, idea: a.idea || post.excerpt || '', source: ctx.source || 'blog' }));
