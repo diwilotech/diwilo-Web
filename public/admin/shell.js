@@ -38,21 +38,23 @@
   let items = [];
   const link = (m, inBottom) => `<li class="${inBottom.has(m.id) ? 'dw-in-bottom' : ''}"><a data-mod="${esc(m.id)}" href="#${esc(m.id)}" title="${esc(m.nombre)}"><i class="bi ${esc(m.icono)}"></i><span>${esc(m.nombre)}</span>${m.badge ? `<span class="badge ms-auto" id="${m.badge}" hidden></span>` : ''}</a></li>`;
 
-  // Menú por funciones (igual que en las apps Diwilo): arriba Inicio; luego grupos separados por una línea con un texto chiquito.
+  // Menú por funciones (igual que en las apps Diwilo): arriba Inicio y el core; luego Presencia y Administración, cada uno tras una línea con su nombre en letra pequeña.
   const GRUPOS = [
-    { titulo: 'Clientes y presencia', nota: 'Atraer, vender y atender', ids: ['marketing', 'whatsapp', 'sitios', 'blog', 'medios', 'marca', 'contenido'] },
-    { titulo: 'Plataforma Diwilo', nota: 'Negocios, apps y lo que pasa en vivo', ids: null },
-    { titulo: 'Administración', nota: 'Dinero, equipo y proyectos', ids: ['proyectos', 'tareas', 'finanzas', 'nomina'] },
+    { titulo: '', ids: null },   // el core: lo propio de la app, arriba y sin título
+    { titulo: 'Presencia', ids: ['marketing', 'whatsapp', 'sitios', 'blog', 'medios', 'marca', 'contenido'] },
+    { titulo: 'Administración', ids: ['proyectos', 'tareas', 'finanzas', 'nomina'], ajustes: true },   // + Ajustes / Configuración de la app
   ];
+  const esAjustes = (m) => /^(ajustes|configuraci[oó]n)$/i.test(String(m.nombre || '').trim());
+  const enGrupo = (g, m) => (g.ids || []).includes(m.id) || (g.ajustes && esAjustes(m));
   function menuPorGrupos(lista, link, enBarra) {
-    const fijos = GRUPOS.flatMap((g) => g.ids || []);
+
     let html = lista.filter((m) => m.id === 'dashboard').map(link).join('');
     const resto = lista.filter((m) => m.id !== 'dashboard');
     for (const g of GRUPOS) {
-      const ms = g.ids ? resto.filter((m) => g.ids.includes(m.id)).sort((a, b) => g.ids.indexOf(a.id) - g.ids.indexOf(b.id)) : resto.filter((m) => !fijos.includes(m.id));
+      const ms = g.ids ? resto.filter((m) => enGrupo(g, m)).sort((a, b) => (esAjustes(a) - esAjustes(b)) || (g.ids.indexOf(a.id) - g.ids.indexOf(b.id))) : resto.filter((m) => !GRUPOS.some((x) => x.ids && enGrupo(x, m)));
       if (!ms.length) continue;
       const oculto = ms.every((m) => enBarra.has(m.id)) ? ' dw-in-bottom' : '';
-      html += `<li class="dw-nav__grupo${oculto}" aria-hidden="true"><span>${g.titulo}</span><small>${g.nota}</small></li>` + ms.map(link).join('');
+      html += (g.titulo ? `<li class="dw-nav__grupo${oculto}" aria-hidden="true"><span>${g.titulo}</span></li>` : '') + ms.map(link).join('');
     }
     return `<ul class="dw-nav">${html}</ul>`;
   }
