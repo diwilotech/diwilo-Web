@@ -7,7 +7,7 @@
  *   - /validar/:código: validación pública de cuentas de cobro (central.js)
  *   - Todo lo demás: archivo estático de public/ (con sus cabeceras de public/_headers)
  * Sitios web (módulo central de Diwilo Modulos): el sitio de Diwilo vive allí (páginas y blog, editables desde /admin → Sitios web).
- *   - diwilo.com: las páginas del sitio y /blog se piden a MODULOS.sitioDominio('diwilo.com', …); si no está publicado o no existe
+ *   - diwilo.com: las páginas del sitio, /blog, el formulario (/_f) y las redirecciones de rutas que no existen se piden a MODULOS.sitioDominio('diwilo.com', …); si no está publicado o no existe
  *     la página, se sirve lo de public/ como antes (respaldo).
  *   - Cualquier otro dominio que llegue a este Worker (Custom Domain o Cloudflare for SaaS) es el dominio propio de un sitio.
  */
@@ -55,7 +55,7 @@ export default {
     }
     // diwilo.com desde Sitios web (páginas del sitio, /blog, el medidor de visitas). Markdown de las páginas: el estático (build.py).
     const esBlog = path === '/blog' || path === '/blog.md' || path.startsWith('/blog/');
-    if ((PAGES[path] && !quiereMd(req) && path !== '/docs/api') || esBlog || path === '/_e' || path === '/js/analitica.js') {
+    if ((PAGES[path] && !quiereMd(req) && path !== '/docs/api') || esBlog || path === '/_e' || path === '/_f' || path === '/js/analitica.js') {
       const r = await pedirSitio(req, env, 'diwilo.com', path, url).catch((e) => { console.error('sitio diwilo', e.message); return null; });
       if (r && r.status !== 404) return respuesta(r, /text\/html/.test(r.headers['content-type'] || '') ? { link: `${LINKS_DESCUBRIMIENTO}, <${PAGES[path] || (path === '/blog' ? '/blog.md' : `${path}.md`)}>; rel="alternate"; type="text/markdown"`, vary: 'Accept' } : {});
     }
@@ -64,7 +64,13 @@ export default {
     if (path.startsWith('/validar/')) return publicValidate(req, env);
     if (PAGES[path]) return negotiate({ request: req, env, next: () => env.ASSETS.fetch(req) }, PAGES[path]);
     if (path === '/mcp' || DYNAMIC.some((p) => (path + '/').startsWith(p))) return app.fetch(req, env, ctx);
-    return env.ASSETS.fetch(req);
+    const est = await env.ASSETS.fetch(req);
+    // Redirecciones 301/302 que se configuran en Sitios web (solo cuando la ruta no existe)
+    if (est.status === 404 && (req.method === 'GET' || req.method === 'HEAD')) {
+      const r = await pedirSitio(req, env, 'diwilo.com', url.pathname, url).catch(() => null);
+      if (r && r.status >= 301 && r.status <= 308) return respuesta(r);
+    }
+    return est;
   },
 
   // Cron diario (wrangler.jsonc → triggers): las apps borran por lotes los negocios archivados hace más de 20 días.
