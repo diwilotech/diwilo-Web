@@ -746,10 +746,14 @@
 
   /* ---------------- Botones flotantes: WhatsApp + chat IA ---------------- */
   function initFab() {
+    // Se prenden, apagan y ajustan en Sitio web → Avisos y formulario (window.DW_SITIO); sin configurar, los dos activos
+    const CFG = window.DW_SITIO || {}, WA_ON = CFG.wa ? CFG.wa.activo !== false : true, IA_ON = CFG.chat ? CFG.chat.activo !== false : true;
+    const WA_NUM = (CFG.wa && CFG.wa.numero) || WHATSAPP, WA_MSG = (CFG.wa && CFG.wa.mensaje) || 'Hola, quiero información sobre sus servicios';
+    if (!WA_ON && !IA_ON) return;
     const HELLO = '¡Hola! Soy el asistente de Diwilo. Te cuento sobre automatización, datos y agentes de IA, o te ayudo a agendar un diagnóstico sin costo. ¿En qué te ayudo?';
     const wrap = document.createElement('div');
     wrap.className = 'fab';
-    wrap.innerHTML = `
+    wrap.innerHTML = `${IA_ON ? `
       <section class="chatbox" role="dialog" aria-label="Chat con el asistente de Diwilo" aria-hidden="true">
         <header class="chatbox__head">
           <span class="chatbox__avatar"><img src="/assets/img/brand/logo-mark.svg" alt="" width="20" height="20"><span class="fab__dot"></span></span>
@@ -768,14 +772,15 @@
           </form>
           <p class="chatbox__note">Asistente con IA · <a href="https://wa.me/${WHATSAPP}" data-wa-handoff>hablar con una persona</a></p>
         </div>
-      </section>
-      <a class="fab__btn fab__btn--wa" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hola, quiero información sobre sus servicios')}" data-wa-handoff aria-label="Escribir por WhatsApp">
+      </section>` : ''}${WA_ON ? `
+      <a class="fab__btn fab__btn--wa" href="https://wa.me/${WA_NUM}?text=${encodeURIComponent(WA_MSG)}" ${CFG.wa && CFG.wa.numero ? 'target="_blank" rel="noopener"' : 'data-wa-handoff'} aria-label="Escribir por WhatsApp">
         <i class="ph-light ph-whatsapp-logo"></i><span class="fab__label">WhatsApp</span>
-      </a>
+      </a>` : ''}${IA_ON ? `
       <button type="button" class="fab__btn fab__btn--ai" aria-label="Abrir chat con IA" aria-expanded="false">
         <i class="ph-light ph-chats-teardrop"></i><span class="fab__label">Pregúntale a la IA</span>
-      </button>`;
+      </button>` : ''}`;
     document.body.appendChild(wrap);
+    if (!IA_ON) return;
 
     const box = $('.chatbox', wrap), log = $('.chatbox__log', wrap), form = $('.chatbox__form', wrap);
     const toggle = $('.fab__btn--ai', wrap), input = form.q;
