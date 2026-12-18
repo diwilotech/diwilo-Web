@@ -83,6 +83,6 @@ export default {
     ctx.waitUntil(runAgentesDiwilo(env, callAI));
     // El plan gratis de Cloudflare permite 5 cron por cuenta: este es el único diario y despierta la tarea diaria de cada app y de Diwilo Modulos
     // (Citas conserva el suyo cada 15 min por los recordatorios).
-    for (const k of ['MODULOS', 'ACADEMIA', 'NUTRICION', 'RESIDENTES']) if (typeof env[k]?.diaria === 'function') ctx.waitUntil(Promise.resolve(env[k].diaria()).catch((e) => console.error(`diaria ${k}`, e.message)));
+    for (const k of ['MODULOS', 'ACADEMIA', 'PRESENCIA', 'RESIDENTES']) if (typeof env[k]?.diaria === 'function') ctx.waitUntil(Promise.resolve(env[k].diaria()).catch((e) => console.error(`diaria ${k}`, e.message)));
   },
 };

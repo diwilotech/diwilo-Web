@@ -46,7 +46,7 @@ export const TOOLS = {
   },
   negocios: {
     desc: 'Negocios de las apps (Pedidos, Nutrición, Citas, Residentes, Academia, PMO PMI) con su dueño, hasta cuándo están pagos y si están en solo lectura. Filtra por app o por los que vencen en N días.',
-    args: '{ "app"?: "pedidos"|"nutricion"|"citas"|"residentes"|"academia"|"pmopmi", "vencen_en_dias"?: número }',
+    args: '{ "app"?: "pedidos"|"presencia"|"citas"|"residentes"|"academia"|"pmopmi", "vencen_en_dias"?: número }',
     async run(env, a) {
       const t = today(), limit = a.vencen_en_dias ? new Date(Date.parse(t) + Number(a.vencen_en_dias) * 86400000).toISOString().slice(0, 10) : null;
       const out = [], errors = [];

@@ -33,7 +33,7 @@
   // Cada app exporta "Platform" (RPC): Diwilo la administra sin clave compartida y sin URL pública.
   "services": [
     { "binding": "PEDIDOS", "service": "cdpedidos", "entrypoint": "Platform" },
-    { "binding": "NUTRICION", "service": "cdnutricion", "entrypoint": "Platform" },
+    { "binding": "PRESENCIA", "service": "cdpresencia", "entrypoint": "Platform" },
     { "binding": "CITAS", "service": "cdcitas", "entrypoint": "Platform" },
     { "binding": "RESIDENTES", "service": "cdresidentes", "entrypoint": "Platform" },
     { "binding": "ACADEMIA", "service": "cdacademia", "entrypoint": "Platform" },
@@ -46,7 +46,7 @@
     "ALLOWED_ORIGINS": "https://diwilo.com,https://www.diwilo.com",
     // URL pública de cada app: con ella se arman los links de invitación que se envían a los usuarios.
     "PEDIDOS_URL": "https://cdpedidos.diwilo.com",
-    "NUTRICION_URL": "https://cdnutricion.diwilo.com",
+    "PRESENCIA_URL": "https://cdpresencia.diwilo.com",
     "CITAS_URL": "https://cdcitas.diwilo.com",
     "RESIDENTES_URL": "https://cdresidentes.diwilo.com",
     "ACADEMIA_URL": "https://cdacademia.diwilo.com",

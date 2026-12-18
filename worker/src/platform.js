@@ -26,7 +26,9 @@
  */
 export const APPS = {
   pedidos: { name: 'Pedidos', binding: 'PEDIDOS', url: 'PEDIDOS_URL', roles: ['owner', 'staff'], slug: false },
-  nutricion: { name: 'Nutrición', binding: 'NUTRICION', url: 'NUTRICION_URL', roles: ['owner', 'admin', 'staff'], slug: 'optional' },
+  // Nutrición: ARCHIVADA el 18-12-2026 (ver Control de Nutricion/ARCHIVADA.md para restaurarla).
+  // Presencia digital (CD Presencia): solo módulos centrales (Sitio web, Blog, Medios, Marketing, Marca, Mensajes, IA, Inicio).
+  presencia: { name: 'Presencia digital', binding: 'PRESENCIA', url: 'PRESENCIA_URL', roles: ['owner', 'admin', 'staff'], slug: 'optional' },
   citas: { name: 'Citas', binding: 'CITAS', url: 'CITAS_URL', roles: ['owner', 'staff'], slug: 'required' },
   residentes: { name: 'Residentes', binding: 'RESIDENTES', url: 'RESIDENTES_URL', roles: ['owner', 'admin', 'staff'], slug: 'optional' },
   academia: { name: 'Academia', binding: 'ACADEMIA', url: 'ACADEMIA_URL', roles: ['owner', 'admin', 'staff'], slug: false },

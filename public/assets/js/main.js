@@ -1054,7 +1054,7 @@
     /* Respuestas predeterminadas: las sugerencias (y lo que se escriba parecido) se responden aquí sin gastar IA.
        k: palabras que reconocen la pregunta escrita · a: respuesta · next: siguientes sugerencias · wa: ofrecer WhatsApp */
     const CANNED = [
-      { q: '¿Cuánto cuesta una app?', k: /(cuest|vale|valor|precio|cobra|tarifa|mensualidad|suscrip|prueba).*(app|aplicacion|pedidos|nutricion|citas|residentes)|(app|aplicacion|pedidos|nutricion|citas|residentes).*(cuest|vale|valor|precio|cobra|tarifa|mensualidad|suscrip|prueba)/,
+      { q: '¿Cuánto cuesta una app?', k: /(cuest|vale|valor|precio|cobra|tarifa|mensualidad|suscrip|prueba).*(app|aplicacion|pedidos|presencia|citas|residentes)|(app|aplicacion|pedidos|presencia|citas|residentes).*(cuest|vale|valor|precio|cobra|tarifa|mensualidad|suscrip|prueba)/,
         a: 'Las apps se pagan con una suscripción mensual por negocio y tienen un periodo de prueba gratis. El valor depende del plan y de cuántas sedes o usuarios necesites; te lo confirmamos en la demo. Si quieres, sigue por WhatsApp y te pasamos la propuesta.',
         next: ['¿Cómo empiezo con una app?', '¿Qué apps tienen?'], wa: true },
       { q: '¿Cómo empiezo con una app?', k: /(empie|empez|inici|activ|crear|registr|demo|probar).*(app|aplicacion|pedidos|nutricion|citas|residentes|cuenta)/,
@@ -1063,8 +1063,8 @@
       { q: '¿Qué hace CD Pedidos?', k: /pedidos|restaurante|\bbar(es)?\b|comanda|mesas?\b/,
         a: 'CD Pedidos es para restaurantes, bares y negocios de mostrador: plano de mesas por pisos, comandas y cuentas por mesa, inventario que se descuenta al vender, cuentas por cobrar y ventas del día por persona. Se instala en el celular y funciona sin conexión. Míralo en https://diwilo.com/apps',
         next: ['¿Cuánto cuesta una app?', '¿Cómo empiezo con una app?', '¿Qué hace CD Citas?'] },
-      { q: '¿Qué hace CD Nutrición?', k: /nutrici|nutricionista|paciente|consultorio/,
-        a: 'CD Nutrición es para consultorios de nutrición: ficha del paciente, consultas con medidas, la vista Cuerpo Vivo con su evolución, plan de alimentación, informe en PDF y un seguimiento que el paciente abre con un QR, sin contraseña. Míralo en https://diwilo.com/apps',
+      { q: '¿Qué hace CD Presencia?', k: /presencia|sitio web|pagina web|página web|blog|dominio/,
+        a: 'CD Presencia es para negocios que quieren estar bien en internet: sitio web con su marca hecho con IA, blog, fotos, tarjetas con QR, WhatsApp y asistente de IA en el sitio, y los contactos que llegan quedan en Marketing. Míralo en https://diwilo.com/apps',
         next: ['¿Cuánto cuesta una app?', '¿Cómo empiezo con una app?', '¿Qué hace CD Citas?'] },
       { q: '¿Qué hace CD Citas?', k: /\bcitas?\b|reserva|agenda|peluquer|barber|estetica|spa\b/,
         a: 'CD Citas es para negocios que trabajan con reservas: tu propia página donde el cliente elige servicio, especialista y hora, recordatorios automáticos y avisos por WhatsApp con el número de tu negocio. Tú manejas especialistas, espacios y bloqueos de horario. Míralo en https://diwilo.com/apps',
