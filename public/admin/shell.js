@@ -11,11 +11,12 @@
     { id: 'resumen', nombre: 'En vivo', icono: 'bi-activity', mod: 'resumen' },
     { id: 'negocios', nombre: 'Negocios', icono: 'bi-buildings', mod: ['negocios', 'modulos'], badge: 'bizBadge' },
     { id: 'marketing', nombre: 'Marketing', icono: 'bi-megaphone', mod: 'marketing', badge: 'leadBadge' },
+    // Aquí entran Sitio web, Blog y Medios (módulos centrales con orden 71-79): presencia digital junta, con Marca al final
+    { id: 'marca', nombre: 'Marca', icono: 'bi-palette', mod: 'marca' },
     { id: 'finanzas', nombre: 'Finanzas', icono: 'bi-pie-chart', mod: 'finanzas' },
     { id: 'proyectos', nombre: 'Proyectos', icono: 'bi-kanban', mod: 'proyectos' },
     { id: 'nomina', nombre: 'Nómina', icono: 'bi-people-fill', mod: 'nomina' },
     { id: 'whatsapp', nombre: 'Mensajes', icono: 'bi-chat-dots', mod: 'whatsapp' },
-    { id: 'marca', nombre: 'Marca', icono: 'bi-palette', mod: 'marca' },
     { id: 'contenido', nombre: 'Videos', icono: 'bi-camera-reels', mod: 'contenido' },
     // El Blog pasó a Sitios web (sitio Diwilo → pestaña Blog); la pestaña vieja ya no sale en el menú
   ];
@@ -40,9 +41,12 @@
   function render(me, go) {
     const allowed = new Set(me.modules);
     items = MENU.filter((m) => me.owner || [].concat(m.mod).some((x) => allowed.has(x)));
-    // Módulos centrales nuevos de Diwilo Modulos (me.extras): entran solos después de Proyectos, sin tocar el panel
-    const extras = (me.extras || []).filter((x) => !items.some((m) => m.id === x.id)).map((x) => ({ id: x.id, nombre: x.nombre, icono: x.icono, mod: x.id }));
-    if (extras.length) { const k = items.findIndex((m) => m.id === 'proyectos'); items.splice(k < 0 ? items.length : k + 1, 0, ...extras); }
+    // Módulos centrales nuevos de Diwilo Modulos (me.extras): entran solos, sin tocar el panel. Los de presencia digital
+    // (orden 71-79: Sitio web, Blog, Medios) van entre Marketing y Marca; los demás, después de Proyectos.
+    const extras = (me.extras || []).filter((x) => !items.some((m) => m.id === x.id)).map((x) => ({ id: x.id, nombre: x.nombre, icono: x.icono, mod: x.id, orden: Number(x.orden) || 99 }));
+    const presencia = extras.filter((x) => x.orden > 70 && x.orden < 80), resto = extras.filter((x) => !presencia.includes(x));
+    if (presencia.length) { const k = items.findIndex((m) => m.id === 'marketing'); items.splice(k < 0 ? items.length : k + 1, 0, ...presencia); }
+    if (resto.length) { const k = items.findIndex((m) => m.id === 'proyectos'); items.splice(k < 0 ? items.length : k + 1, 0, ...resto); }
     const foot = FOOT.filter((m) => (m.owner ? me.owner : me.owner || [].concat(m.mod).some((x) => allowed.has(x))));
     const all = [...items, ...foot];
     const bottom = all.slice(0, 4);
