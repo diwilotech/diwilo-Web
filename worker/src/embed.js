@@ -22,9 +22,9 @@ const cookieOrg = (req) => /(?:^|;\s*)dwl_org=([^;]+)/.exec(req.headers.get('coo
 
 export async function embedPage(req, env, url, email) {
   const extra = await nuevos(env);   // módulos centrales nuevos: entran solos (ver centrales.js)
-  const m = /^\/admin\/m\/(finanzas|marketing|nomina|proyectos|ai|marca|dashboard|whatsapp|iniciomods|calendario|datatable|dwviz|agentemod|inicio|tarjetas|[a-z][a-z0-9]{1,30})(\.js)?$/.exec(url.pathname);
-  const conocido = m && (/^(finanzas|marketing|nomina|proyectos|ai|marca|dashboard|whatsapp|iniciomods|calendario|datatable|dwviz|agentemod|inicio|tarjetas)$/.test(m[1]) || extra.some((x) => x.id === m[1]));
-  if (!conocido || (/^(inicio|tarjetas)/.test(m[1]) && !m[2])) return text('No encontrado', 404);   // «inicio» es solo código: la figura del Inicio (Diwilo Modulos /m/inicio.js) y el Inicio por módulos (/m/iniciomods.js)
+  const m = /^\/admin\/m\/(finanzas|marketing|nomina|proyectos|ai|marca|dashboard|whatsapp|iniciomods|calendario|datatable|dwviz|agentemod|inicio|tarjetas|apariencia|[a-z][a-z0-9]{1,30})(\.js)?$/.exec(url.pathname);
+  const conocido = m && (/^(finanzas|marketing|nomina|proyectos|ai|marca|dashboard|whatsapp|iniciomods|calendario|datatable|dwviz|agentemod|inicio|tarjetas|apariencia)$/.test(m[1]) || extra.some((x) => x.id === m[1]));
+  if (!conocido || (/^(inicio|tarjetas|apariencia)/.test(m[1]) && !m[2])) return text('No encontrado', 404);   // «inicio» es solo código: la figura del Inicio (Diwilo Modulos /m/inicio.js) y el Inicio por módulos (/m/iniciomods.js)
   if (!env.MODULOS) return text('Falta la conexión con Diwilo Modulos (service binding MODULOS)', 503);
   const [, id, js] = m;
   if (js) {

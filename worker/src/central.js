@@ -71,7 +71,7 @@ export const centralSummary = (env, org, email, kind, params = {}) =>
 export async function brandApi(env, email) {
   const leer = async (p) => { try { const r = await ccall(env, 'diwilo', email, 'GET', p); return r.status < 300 ? parse(r) : {}; } catch { return {}; } };
   const [g, l] = await Promise.all([leer('/api/marca'), leer('/api/marca/logo')]);
-  return json({ nombre: g.negocio?.nombre || 'Diwilo', lema: g.marca?.lema || '', logo: l.data_url || null });
+  return json({ nombre: g.negocio?.nombre || 'Diwilo', lema: g.marca?.lema || '', logo: l.data_url || null, web: g.marca?.web?.p ? g.marca.web : null });
 }
 
 /* ---------------- leads del sitio y pagos de suscripciones ---------------- */

@@ -31,6 +31,7 @@
     if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
     document.querySelectorAll('iframe').forEach((f) => { try { f.contentWindow.postMessage({ dw: 'tema', tema, modo }, location.origin); } catch (_) {} });
     meta.content = modo === 'dark' ? '#171a23' : color || '#6d28d9';
+    document.dispatchEvent(new CustomEvent('dw-tema', { detail: { tema, modo } }));
   }
   const saved = () => { try { return JSON.parse(localStorage.getItem('dw_tema') || '{}'); } catch (_) { return {}; } };
 
@@ -87,6 +88,7 @@
           <div class="dropdown-menu dropdown-menu-end p-0" style="width:300px"><div class="px-3 py-2 fw-semibold border-bottom">Notificaciones</div><div data-notifs><div class="px-3 py-3 small text-body-secondary text-center">No tienes notificaciones.</div></div></div>
         </div>
         <a class="dw-iconbtn" href="/" target="_blank" rel="noopener" aria-label="Ver sitio" title="Ver sitio"><i class="bi bi-box-arrow-up-right"></i></a>
+        <span data-modo-slot></span>
         <div class="dropdown">
           <button class="dw-user" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de usuario"><span class="dw-avatar">${esc(initials)}</span><i class="bi bi-chevron-down small d-none d-sm-inline"></i></button>
           <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width:250px">
@@ -113,7 +115,18 @@
       document.body.classList.toggle('dw-mini');
       try { localStorage.setItem('dw_mini', document.body.classList.contains('dw-mini') ? '1' : '0'); } catch (_) {}
     };
-    // El color y el modo ya no se eligen aquí: los maneja Marca (Color y letra) y llegan por /admin/api/prefs
+    // El color lo maneja Marca; el modo claro/oscuro, el botón de la barra (por persona, /admin/api/prefs). Código común: /m/apariencia.js (Diwilo Modulos)
+    const j = document.createElement('script'); j.src = '/admin/m/apariencia.js';
+    j.onload = () => {
+      window.DwApariencia.botones(document.querySelector('[data-modo-slot]'), async (modo) => {
+        window.AdminShell.setTheme(cur.tema, modo);
+        const r = await fetch('/admin/api/prefs', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tema: cur.tema, modo }) }).catch(() => null);
+        if (!r?.ok) console.warn('No se pudo guardar el modo en el servidor: queda solo en este navegador');
+      });
+      if (marca) colores(marca.web);
+    };
+    document.head.appendChild(j);
+    window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.dw === 'marca-colores') colores(e.data.web); });
     window.AdminShell.setTheme = (tema, modo) => { cur.tema = tema; cur.modo = modo; applyTheme(tema, modo); };
     bienvenida();
     // Los enlaces del menú cambian de pestaña sin recargar; Ctrl/Cmd+clic los deja abrir normal.
@@ -128,9 +141,11 @@
 
   // Logo, nombre y lema de la marca de Diwilo (los maneja el módulo Marca)
   let marca = null;
+  const colores = (web) => { if (window.DwApariencia) { window.DwApariencia.web = web || null; window.DwApariencia.pintar(); } };   // los 4 colores de Marca
   async function cargarMarca() {
     try { const r = await fetch('/admin/api/brand', { credentials: 'same-origin' }); marca = r.ok ? await r.json() : null; } catch (_) { marca = null; }
     if (marca) {
+      colores(marca.web);
       if (marca.logo) document.querySelectorAll('[data-brand-logo]').forEach((i) => { i.src = marca.logo; });
       if (marca.nombre) document.querySelectorAll('[data-brand-name]').forEach((n) => { n.textContent = marca.nombre; });
     }
