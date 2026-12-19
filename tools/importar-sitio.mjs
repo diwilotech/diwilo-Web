@@ -67,7 +67,7 @@ function sitio() {
     blog: { activo: true, titulo: 'Blog de Diwilo', encabezado: 'Ideas para operar con datos e IA', intro: 'Automatización, ciencia de datos, agentes de IA y casos reales de empresas que trabajan con menos tareas manuales.', por_pagina: 9,
       seo_title: 'Blog de Diwilo · Datos, automatización e IA', seo_desc: 'Artículos de Diwilo sobre automatización de procesos, ciencia de datos, agentes de IA y software para empresas en Colombia.',
       autor: { nombre: 'Y. Alejandro Echavarría', foto: '/assets/img/alejandro.jpg', bio: 'Fundador de Diwilo. Especialista en IA, ciencia de datos y web dashboards.' }, lateral_html: `${APPS_CARD}\n${CTA_CARD}`, cierre_html: CIERRE },
-    contacto: { correo: 'hola@diwilo.com', whatsapp: '573053840193' }, politica_url: '/privacidad',
+    contacto: { correo: 'hola@diwilo.com', whatsapp: '573207445260' }, politica_url: '/privacidad',
   };
   const diseno = normalizarDiseno({ tipo: 'saas', estilo: 'saas' });
   const s = { name: 'Diwilo', slug: SLUG, dominio: 'diwilo.com', frase: 'Software, ciencia de datos y automatización para empresas.', config, diseno };

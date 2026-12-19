@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Consultar los servicios de Diwilo y solicitar un diagnóstico de automatización sin costo.",
       "url": "https://diwilo.com/.well-known/agent-skills/diwilo-diagnostico/SKILL.md",
-      "digest": "sha256:1a9c6b0465ad05e270cc7c5f770de9781316e986f84a585a211fc7028d3f1b9a"
+      "digest": "sha256:f40617acdab5332045d76724eb87dd560bdcda0826720256357b1f5caed77692"
     }
   ]
 }

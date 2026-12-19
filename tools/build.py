@@ -62,7 +62,7 @@ MD_EXTRA = {
 
 - Formulario: https://diwilo.com/contacto (nombre y empresa, correo, WhatsApp opcional, qué necesitas y el proceso a automatizar).
 - Agentes de IA: servidor MCP `https://diwilo.com/mcp`, herramienta `diwilo_solicitar_diagnostico`; o `POST https://diwilo.com/api/lead` con JSON `{"name", "email", "phone", "message"}`.
-- Correo: hola@diwilo.com · WhatsApp: +57 305 384 0193.
+- Correo: hola@diwilo.com · WhatsApp: +57 320 744 5260.
 
 Respuesta en menos de 24 horas hábiles. Primera sesión de 45 minutos sin costo.
 """,
@@ -168,7 +168,7 @@ FOOTER = """
         <p class="footer__title">Contacto</p>
         <div class="footer__links">
           <a href="mailto:hola@diwilo.com"><i class="ph-light ph-envelope-simple"></i>hola@diwilo.com</a>
-          <a href="https://wa.me/573053840193?text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20sus%20servicios" target="_blank" rel="noopener"><i class="ph-light ph-whatsapp-logo"></i>+57 305 384 0193</a>
+          <a href="https://wa.me/573207445260?text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20sus%20servicios" target="_blank" rel="noopener"><i class="ph-light ph-whatsapp-logo"></i>+57 320 744 5260</a>
           <a href="https://www.instagram.com/diwilo.tech/" target="_blank" rel="noopener"><i class="ph-light ph-instagram-logo"></i>diwilo.tech</a>
         </div>
       </div>
@@ -179,7 +179,7 @@ FOOTER = """
       </div>
     </div>
     <div class="footer__bottom">
-      <span>© <span data-year>2026</span> Diwilo. Ingeniería de datos y automatización.</span>
+      <span>Copyright © <span data-year>2026</span> Diwilo. Ingeniería de datos y automatización.<br>Diseñado y automatizado por DIWILO IA Automation. Engineering the future.</span>
       <span><a href="/privacidad">Política de datos</a> · <a href="/derechos-de-autor">Derechos de autor</a></span>
     </div>
   </footer>
@@ -416,7 +416,7 @@ Diwilo responde en menos de 24 horas hábiles. La primera sesión (45 minutos) n
 
 ## Contacto directo
 
-hola@diwilo.com · WhatsApp +57 305 384 0193 (https://wa.me/573053840193)
+hola@diwilo.com · WhatsApp +57 320 744 5260 (https://wa.me/573207445260)
 """
 
 
@@ -486,7 +486,7 @@ Sitemap: {SITE}/blog/sitemap.xml
 - [Skill]({SITE}/.well-known/agent-skills/diwilo-diagnostico/SKILL.md): cómo ayudar a alguien a contactar a Diwilo
 
 ## Contacto
-- hola@diwilo.com · WhatsApp +57 305 384 0193
+- hola@diwilo.com · WhatsApp +57 320 744 5260
 """)
 
     write("openapi.json", json.dumps(openapi(), ensure_ascii=False, indent=2) + "\n")

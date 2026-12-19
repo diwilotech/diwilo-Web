@@ -28,7 +28,7 @@ const respuesta = (r, extra = {}) => new Response(r.body, { status: r.status, he
 async function pedirSitio(req, env, host, path, url) {
   if (!env.MODULOS?.sitioDominio) return null;
   const body = req.method === 'POST' ? await req.text() : '';
-  return env.MODULOS.sitioDominio(host, path, { method: req.method === 'HEAD' ? 'GET' : req.method, body, query: url.search.slice(1), accept: req.headers.get('accept') || '', ua: req.headers.get('user-agent') || '' });
+  return env.MODULOS.sitioDominio(host, path, { method: req.method === 'HEAD' ? 'GET' : req.method, body, query: url.search.slice(1), accept: req.headers.get('accept') || '', ua: req.headers.get('user-agent') || '', ip: req.headers.get('cf-connecting-ip') || '', pais: req.cf?.country || '' });
 }
 
 const PAGES = {

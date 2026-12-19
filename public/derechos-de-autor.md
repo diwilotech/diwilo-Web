@@ -85,7 +85,7 @@ Esta página no es asesoría legal; si tienes dudas sobre tus derechos consulta 
 Medellín, Antioquia, Colombia
 
 **Correo**[hola@diwilo.com](mailto:hola@diwilo.com)
-WhatsApp +57 305 384 0193
+WhatsApp +57 320 744 5260
 
 **Atención**Lunes a viernes, días hábiles en Colombia
 

@@ -49,7 +49,7 @@ Lo que es igual para todas está en esta página. Lo que cambia de una app a otr
 Medellín, Antioquia, Colombia
 
 **Contacto de privacidad**[hola@diwilo.com](mailto:hola@diwilo.com)
-WhatsApp +57 305 384 0193
+WhatsApp +57 320 744 5260
 
 Si tu solicitud es sobre lo que hace un negocio con tus datos, puedes escribirle directamente o escribirnos a nosotros: se la trasladamos y te acompañamos hasta que se resuelva.
 
@@ -242,7 +242,7 @@ Puedes **revocarla** cuando quieras, salvo que debamos conservar los datos por u
 
 ## Cómo ejercer tus derechos
 
-- Escribe a [hola@diwilo.com](mailto:hola@diwilo.com) o por WhatsApp al +57 305 384 0193 con tu nombre, tu documento, la app y el negocio (si aplica), qué datos y qué pides.
+- Escribe a [hola@diwilo.com](mailto:hola@diwilo.com) o por WhatsApp al +57 320 744 5260 con tu nombre, tu documento, la app y el negocio (si aplica), qué datos y qué pides.
 - Te confirmamos que la recibimos. Si la solicitud es para un negocio, se la trasladamos y te avisamos.
 - Respondemos dentro de los plazos de la ley. Si falta información te la pedimos dentro de los 5 días hábiles siguientes; si no la envías en 2 meses, entendemos que desististe.
 

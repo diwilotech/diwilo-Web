@@ -1,6 +1,6 @@
 ---
 title: Ejemplos de apps · Diwilo
-description: Apps que ya operan con la base de Diwilo (Pedidos, Presencia, Citas, Residentes y Academia) y sitios que construimos. Tu app, lista en semanas, no en meses.
+description: Apps que ya operan con la base de Diwilo (Pedidos, Nutrición, Citas, Residentes y Academia) y sitios que construimos. Tu app, lista en semanas, no en meses.
 url: https://diwilo.com/apps
 ---
 
@@ -31,22 +31,22 @@ Ordena el servicio sin frenarlo en la hora pico: mesas, comandas, inventario y c
 
 cdpedidos.diwilo.com
 
-Negocios que quieren estar en internet
+Consultorios de nutrición
 
-## CD Presencia
+## CD Nutrición
 
-Tu sitio web, tu blog y tu marca en un solo lugar, hechos con IA. Para negocios que no necesitan una app de gestión, solo verse bien y recibir clientes.
+Cada consulta deja un registro claro y el paciente se siente acompañado entre citas: medidas, salud, plan de alimentación y un seguimiento que el paciente abre con un QR.
 
-- Sitio web con tu marca, SEO y dominio propio
-- Blog con suscriptores por correo
-- Fotos, tarjetas de presentación y QR
-- WhatsApp y asistente de IA en el sitio
-- Contactos, campañas y mensajes en un solo lugar
-- Estadísticas del sitio en vivo
+- Ficha del paciente en una sola vista
+- Cuerpo Vivo: medidas y evolución
+- Plan de alimentación y metas
+- Informe de la consulta en PDF
+- Seguimiento del paciente sin contraseña
+- Página pública del consultorio
 
-[Ir a la app ](https://cdpresencia.diwilo.com)
+[Ir a la app ](https://cdnutricion.diwilo.com)  [Leer guía](https://diwilo.com/blog/como-elegir-software-para-nutricionistas)
 
-cdpresencia.diwilo.com
+cdnutricion.diwilo.com
 
 Negocios que trabajan con reservas
 
